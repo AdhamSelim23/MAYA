@@ -1,5 +1,5 @@
-import ContentPanel from "../components/layout/ContentPanel.jsx";
-import { ContinueFooter, HeaderBrand } from "../components/layout/SessionMeta.jsx";
+import ContentPanel from '../components/layout/ContentPanel.jsx';
+import { ContinueFooter, HeaderBrand } from '../components/layout/SessionMeta.jsx';
 
 export default function ConfirmSearchPage({
   variants,
@@ -27,12 +27,9 @@ export default function ConfirmSearchPage({
     <div className="maya-screen">
       <HeaderBrand />
       <form className="maya-page-layout" onSubmit={onSubmit}>
-        <ContentPanel
-          title="Confirm Search Plan"
-          badge="Research Team · Setup Phase"
-        >
+        <ContentPanel title="Confirm Search Plan" badge="Research Team · Setup Phase">
           <section data-tutorial="g1-variants">
-            <h2 style={{ marginTop: 0, fontSize: "1.1rem" }}>Interpretations</h2>
+            <h2 style={{ marginTop: 0, fontSize: '1.1rem' }}>Interpretations</h2>
             <p className="maya-hint">
               Choose how MAYA should interpret your research question, or add your own.
             </p>
@@ -43,15 +40,15 @@ export default function ConfirmSearchPage({
                     type="checkbox"
                     checked={selectedIds.includes(v.id)}
                     onChange={() => onToggleVariant(v.id)}
-                    aria-label={`Include ${v.label || "custom interpretation"}`}
+                    aria-label={`Include ${v.label || 'custom interpretation'}`}
                   />
                   <div className="maya-variant-custom-fields">
                     <div className="maya-field-group">
                       <label>Label</label>
                       <input
                         type="text"
-                        value={v.label || ""}
-                        onChange={(e) => onUpdateVariant(i, "label", e.target.value)}
+                        value={v.label || ''}
+                        onChange={(e) => onUpdateVariant(i, 'label', e.target.value)}
                         placeholder="Short name for this angle"
                       />
                     </div>
@@ -59,10 +56,8 @@ export default function ConfirmSearchPage({
                       <label>Interpretation</label>
                       <textarea
                         rows={3}
-                        value={v.interpretation_text || ""}
-                        onChange={(e) =>
-                          onUpdateVariant(i, "interpretation_text", e.target.value)
-                        }
+                        value={v.interpretation_text || ''}
+                        onChange={(e) => onUpdateVariant(i, 'interpretation_text', e.target.value)}
                         placeholder="Describe how MAYA should read your question for this search angle"
                       />
                     </div>
@@ -84,12 +79,12 @@ export default function ConfirmSearchPage({
                   />
                   <div>
                     <strong>{v.label}</strong>
-                    <p className="maya-hint" style={{ margin: "4px 0 0" }}>
+                    <p className="maya-hint" style={{ margin: '4px 0 0' }}>
                       {v.interpretation_text}
                     </p>
                   </div>
                 </label>
-              ),
+              )
             )}
             <button type="button" className="maya-btn-ghost" onClick={onAddVariant}>
               + Add interpretation
@@ -97,47 +92,50 @@ export default function ConfirmSearchPage({
           </section>
 
           <section style={{ marginTop: 28 }}>
-            <h2 style={{ fontSize: "1.1rem" }}>Search tags</h2>
+            <h2 style={{ fontSize: '1.1rem' }}>Search tags</h2>
             {tags.map((t, i) => (
               <div
                 key={t.id || i}
                 className="maya-field-row"
-                {...(i === 0 ? { "data-tutorial": "g1-tags" } : {})}
+                {...(i === 0 ? { 'data-tutorial': 'g1-tags' } : {})}
               >
                 <div className="maya-field-group">
                   <label>Id</label>
                   <input
                     type="text"
-                    value={t.id || ""}
-                    onChange={(e) => onUpdateTag(i, "id", e.target.value)}
+                    value={t.id || ''}
+                    onChange={(e) => onUpdateTag(i, 'id', e.target.value)}
                   />
                 </div>
                 <div className="maya-field-group">
                   <label>Label</label>
                   <input
                     type="text"
-                    value={t.label || ""}
-                    onChange={(e) => onUpdateTag(i, "label", e.target.value)}
+                    value={t.label || ''}
+                    onChange={(e) => onUpdateTag(i, 'label', e.target.value)}
                   />
                 </div>
                 <div className="maya-field-group">
                   <label>Description</label>
                   <input
                     type="text"
-                    value={t.description || ""}
-                    onChange={(e) => onUpdateTag(i, "description", e.target.value)}
+                    value={t.description || ''}
+                    onChange={(e) => onUpdateTag(i, 'description', e.target.value)}
                   />
                 </div>
-                <div className="maya-field-group" style={{ gridColumn: "1 / -1" }}>
+                <div className="maya-field-group" style={{ gridColumn: '1 / -1' }}>
                   <label>Search terms (comma-separated)</label>
                   <input
                     type="text"
-                    value={(t.search_terms || []).join(", ")}
+                    value={(t.search_terms || []).join(', ')}
                     onChange={(e) =>
                       onUpdateTag(
                         i,
-                        "search_terms",
-                        e.target.value.split(",").map((s) => s.trim()).filter(Boolean),
+                        'search_terms',
+                        e.target.value
+                          .split(',')
+                          .map((s) => s.trim())
+                          .filter(Boolean)
                       )
                     }
                   />
@@ -153,30 +151,30 @@ export default function ConfirmSearchPage({
           </section>
 
           <section style={{ marginTop: 28 }}>
-            <h2 style={{ fontSize: "1.1rem" }}>Extraction fields</h2>
+            <h2 style={{ fontSize: '1.1rem' }}>Extraction fields</h2>
             {(extractionScheme.fields || []).map((f, i) => (
               <div key={i} className="maya-field-row">
                 <div className="maya-field-group">
                   <label>Key</label>
                   <input
                     type="text"
-                    value={f.key || ""}
-                    onChange={(e) => onUpdateField(i, "key", e.target.value)}
+                    value={f.key || ''}
+                    onChange={(e) => onUpdateField(i, 'key', e.target.value)}
                   />
                 </div>
                 <div className="maya-field-group">
                   <label>Label</label>
                   <input
                     type="text"
-                    value={f.label || ""}
-                    onChange={(e) => onUpdateField(i, "label", e.target.value)}
+                    value={f.label || ''}
+                    onChange={(e) => onUpdateField(i, 'label', e.target.value)}
                   />
                 </div>
                 <div className="maya-field-group">
                   <label>Type</label>
                   <select
-                    value={f.type || "string"}
-                    onChange={(e) => onUpdateField(i, "type", e.target.value)}
+                    value={f.type || 'string'}
+                    onChange={(e) => onUpdateField(i, 'type', e.target.value)}
                   >
                     <option value="string">string</option>
                     <option value="number">number</option>
@@ -184,31 +182,38 @@ export default function ConfirmSearchPage({
                     <option value="enum">enum</option>
                   </select>
                 </div>
-                <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <input
                     type="checkbox"
                     checked={!!f.required}
-                    onChange={(e) => onUpdateField(i, "required", e.target.checked)}
+                    onChange={(e) => onUpdateField(i, 'required', e.target.checked)}
                   />
                   Required
                 </label>
-                {f.type === "enum" && (
-                  <div className="maya-field-group" style={{ gridColumn: "1 / -1" }}>
+                {f.type === 'enum' && (
+                  <div className="maya-field-group" style={{ gridColumn: '1 / -1' }}>
                     <label>Enum values (comma-separated)</label>
                     <input
                       type="text"
-                      value={(f.enum_values || []).join(", ")}
+                      value={(f.enum_values || []).join(', ')}
                       onChange={(e) =>
                         onUpdateField(
                           i,
-                          "enum_values",
-                          e.target.value.split(",").map((s) => s.trim()).filter(Boolean),
+                          'enum_values',
+                          e.target.value
+                            .split(',')
+                            .map((s) => s.trim())
+                            .filter(Boolean)
                         )
                       }
                     />
                   </div>
                 )}
-                <button type="button" className="maya-btn-secondary" onClick={() => onRemoveField(i)}>
+                <button
+                  type="button"
+                  className="maya-btn-secondary"
+                  onClick={() => onRemoveField(i)}
+                >
                   Remove field
                 </button>
               </div>

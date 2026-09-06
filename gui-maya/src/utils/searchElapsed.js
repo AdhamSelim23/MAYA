@@ -12,6 +12,6 @@ export function searchElapsedSeconds(display) {
 
 export function isSearchTimerLive(display) {
   if (!display?.search_started_at) return false;
-  if (display?.phase !== "team1") return false;
+  if (display?.phase !== 'team1') return false;
   return Boolean(display?.search_timer_running);
 }

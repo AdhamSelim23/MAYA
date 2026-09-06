@@ -45,9 +45,7 @@ def collect_g_confirm_resume(preview: MemoryRecordPreview) -> dict[str, Any]:
     print(f"Question: {preview.get('user_prompt', '')[:120]}")
     print(f"Research: {will_store.get('research_summary', '?')}")
     print(f"Results: {will_store.get('results_summary', '?')}")
-    print(
-        f"Records in thread after store: {will_store.get('record_count_after', '?')}"
-    )
+    print(f"Records in thread after store: {will_store.get('record_count_after', '?')}")
     print(f"Default storage mode: {preview.get('storage_mode_default', 'compact')}")
 
     if not prompt_yes_no("Save this run to memory?", default_yes=True):

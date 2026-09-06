@@ -6,7 +6,6 @@ import time
 from pathlib import Path
 
 import pytest
-
 from maya_papers_mcp import rate_limit as rl
 from maya_papers_mcp.config import get_arxiv_min_interval_sec
 
@@ -31,9 +30,7 @@ def test_arxiv_rate_slot_uses_wall_clock_gap(isolated_lock: Path) -> None:
 def test_bump_arxiv_cooldown_delays_next_slot(
     isolated_lock: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(
-        "maya_papers_mcp.config.get_arxiv_min_interval_sec", lambda: 0.5
-    )
+    monkeypatch.setattr("maya_papers_mcp.config.get_arxiv_min_interval_sec", lambda: 0.5)
     with rl.arxiv_rate_slot():
         pass
     rl.bump_arxiv_cooldown(2.0)

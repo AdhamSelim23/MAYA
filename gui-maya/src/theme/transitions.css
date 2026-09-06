@@ -29,11 +29,11 @@
   object-position: left top;
 }
 
-:root[data-theme="light"] .maya-brand-img--dark {
+:root[data-theme='light'] .maya-brand-img--dark {
   display: none;
 }
 
-:root[data-theme="dark"] .maya-brand-img--light {
+:root[data-theme='dark'] .maya-brand-img--light {
   display: none;
 }
 
@@ -112,7 +112,9 @@
 
 .maya-panel,
 .maya-page-footer {
-  transition: opacity 0.35s ease, transform 0.35s ease;
+  transition:
+    opacity 0.35s ease,
+    transform 0.35s ease;
 }
 
 @media (prefers-reduced-motion: reduce) {

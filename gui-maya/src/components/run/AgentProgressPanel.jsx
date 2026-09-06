@@ -1,4 +1,4 @@
-import SearchMissionsPanel from "./SearchMissionsPanel.jsx";
+import SearchMissionsPanel from './SearchMissionsPanel.jsx';
 
 function Stat({ label, value, hint }) {
   return (
@@ -16,27 +16,25 @@ export default function AgentProgressPanel({ progress, jobRunning, jobError }) {
   }
 
   const p = progress || {};
-  const team = p.team || "conductor";
+  const team = p.team || 'conductor';
   const missions = p.search_missions || [];
   const showSearch =
-    team === "team1" &&
+    team === 'team1' &&
     (missions.length > 0 ||
       p.searcher_count > 0 ||
       p.search_tasks_planned > 0 ||
       p.search_tasks_completed > 0 ||
       p.papers_retrieved > 0);
   const showAnalysis =
-    team === "team2" && (p.analysis_tasks_planned > 0 || p.researchers_completed > 0);
+    team === 'team2' && (p.analysis_tasks_planned > 0 || p.researchers_completed > 0);
   const showGrading =
-    team === "team1" &&
+    team === 'team1' &&
     ((p.grader_count ?? 0) > 0 ||
       (p.grader_batches_total ?? 0) > 0 ||
       (p.papers_graded_kept ?? 0) > 0);
   const showScoring =
-    team === "team1" &&
-    ((p.scorer_count ?? 0) > 0 ||
-      (p.scorer_batches_total ?? 0) > 0 ||
-      (p.papers_scored ?? 0) > 0);
+    team === 'team1' &&
+    ((p.scorer_count ?? 0) > 0 || (p.scorer_batches_total ?? 0) > 0 || (p.papers_scored ?? 0) > 0);
 
   const searchers = p.searcher_count ?? 0;
   const completed = p.search_tasks_completed ?? 0;
@@ -45,14 +43,14 @@ export default function AgentProgressPanel({ progress, jobRunning, jobError }) {
   return (
     <div className="maya-agent-status" aria-live="polite">
       <div className="maya-agent-status-header">
-        <h2>{jobRunning ? "Agents running" : "Last activity"}</h2>
+        <h2>{jobRunning ? 'Agents running' : 'Last activity'}</h2>
         {jobRunning ? <span className="maya-pulse-dot" title="Working" /> : null}
       </div>
 
       {jobError ? <p className="maya-error-inline">{jobError}</p> : null}
 
       <p className="maya-agent-active">
-        <strong>{p.agent_label || "Conductor"}</strong>
+        <strong>{p.agent_label || 'Conductor'}</strong>
         {p.detail ? <span className="maya-agent-detail"> — {p.detail}</span> : null}
       </p>
       <p className="maya-hint maya-agent-team">Team: {team}</p>
@@ -65,9 +63,7 @@ export default function AgentProgressPanel({ progress, jobRunning, jobError }) {
             label="Searcher agents"
             value={searchers}
             hint={
-              planned > 0
-                ? `${completed} of ${planned} task${planned !== 1 ? "s" : ""} done`
-                : null
+              planned > 0 ? `${completed} of ${planned} task${planned !== 1 ? 's' : ''} done` : null
             }
           />
           <Stat label="Papers retrieved" value={p.papers_retrieved ?? 0} />
@@ -109,9 +105,7 @@ export default function AgentProgressPanel({ progress, jobRunning, jobError }) {
                   : null
             }
           />
-          {(p.papers_scored ?? 0) > 0 ? (
-            <Stat label="Scored" value={p.papers_scored} />
-          ) : null}
+          {(p.papers_scored ?? 0) > 0 ? <Stat label="Scored" value={p.papers_scored} /> : null}
         </div>
       ) : null}
 

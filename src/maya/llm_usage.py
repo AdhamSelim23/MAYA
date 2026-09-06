@@ -106,9 +106,7 @@ def _usage_from_mapping(usage: dict[str, Any]) -> tuple[int, int, int]:
     """Normalize OpenAI / LangChain usage dicts to (input, output, total)."""
 
     inp = _coerce_int(usage.get("input_tokens") or usage.get("prompt_tokens"))
-    out = _coerce_int(
-        usage.get("output_tokens") or usage.get("completion_tokens")
-    )
+    out = _coerce_int(usage.get("output_tokens") or usage.get("completion_tokens"))
     total = _coerce_int(usage.get("total_tokens")) or (inp + out)
     return inp, out, total
 

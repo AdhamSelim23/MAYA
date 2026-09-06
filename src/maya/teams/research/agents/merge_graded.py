@@ -23,9 +23,7 @@ def _merge_graded_lists(
     prior: list[GradedPaper],
     new: list[GradedPaper],
 ) -> list[GradedPaper]:
-    by_id: dict[str, GradedPaper] = {
-        row["candidate"]["candidate_id"]: row for row in prior
-    }
+    by_id: dict[str, GradedPaper] = {row["candidate"]["candidate_id"]: row for row in prior}
     for row in new:
         by_id[row["candidate"]["candidate_id"]] = row
     return list(by_id.values())

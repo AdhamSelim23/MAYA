@@ -1,15 +1,19 @@
 /**
- * Per-browser credential storage for public deployments.
+ * Per-browser settings storage for public deployments.
  *
- * Keys stay in localStorage on the user's device (not on the shared server disk).
- * Restored on each visit so refresh / server restart does not require re-entry.
+ * API keys and all user settings stay in localStorage on the visitor's device.
+ * They are never written to shared server disk. The server may receive them
+ * ephemerally for a single run/request, then discard them.
  */
 
-const LLM_KEY = "maya-client-llm";
-const MCP_KEY = "maya-client-mcp";
+const LLM_KEY = 'maya-client-llm';
+const MCP_KEY = 'maya-client-mcp';
+const RESEARCH_KEY = 'maya-client-research';
+/** Legacy cookie used before research settings moved to localStorage. */
+const RESEARCH_COOKIE = 'maya_research_settings';
 
 function readJson(key) {
-  if (typeof window === "undefined") return null;
+  if (typeof window === 'undefined') return null;
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return null;
@@ -20,7 +24,7 @@ function readJson(key) {
 }
 
 function writeJson(key, value) {
-  if (typeof window === "undefined") return;
+  if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
@@ -30,46 +34,46 @@ function writeJson(key, value) {
 
 export function loadClientLlmSettings() {
   const data = readJson(LLM_KEY);
-  if (!data || typeof data !== "object") return null;
-  if (!String(data.model || "").trim()) return null;
+  if (!data || typeof data !== 'object') return null;
+  if (!String(data.model || '').trim()) return null;
   return {
     version: data.version || 1,
-    model: String(data.model || "").trim(),
-    base_url: String(data.base_url || "").trim(),
-    api_key: String(data.api_key || "").trim(),
+    model: String(data.model || '').trim(),
+    base_url: String(data.base_url || '').trim(),
+    api_key: String(data.api_key || '').trim(),
     connection_verified: Boolean(data.connection_verified),
   };
 }
 
 export function saveClientLlmSettings(payload) {
-  if (!payload || !String(payload.model || "").trim()) return;
+  if (!payload || !String(payload.model || '').trim()) return;
   writeJson(LLM_KEY, {
     version: payload.version || 1,
-    model: String(payload.model || "").trim(),
-    base_url: String(payload.base_url || "").trim(),
-    api_key: String(payload.api_key || "").trim(),
+    model: String(payload.model || '').trim(),
+    base_url: String(payload.base_url || '').trim(),
+    api_key: String(payload.api_key || '').trim(),
     connection_verified: Boolean(payload.connection_verified),
   });
 }
 
 export function loadClientMcpSettings() {
   const data = readJson(MCP_KEY);
-  if (!data || typeof data !== "object") return null;
-  if (!String(data.unpaywall_email || "").includes("@")) return null;
-  if (!data.providers || typeof data.providers !== "object") return null;
+  if (!data || typeof data !== 'object') return null;
+  if (!String(data.unpaywall_email || '').includes('@')) return null;
+  if (!data.providers || typeof data.providers !== 'object') return null;
   return {
     version: data.version || 1,
-    unpaywall_email: String(data.unpaywall_email || "").trim(),
+    unpaywall_email: String(data.unpaywall_email || '').trim(),
     providers: data.providers,
   };
 }
 
 export function saveClientMcpSettings(payload) {
-  if (!payload || !String(payload.unpaywall_email || "").includes("@")) return;
-  if (!payload.providers || typeof payload.providers !== "object") return;
+  if (!payload || !String(payload.unpaywall_email || '').includes('@')) return;
+  if (!payload.providers || typeof payload.providers !== 'object') return;
   writeJson(MCP_KEY, {
     version: payload.version || 1,
-    unpaywall_email: String(payload.unpaywall_email || "").trim(),
+    unpaywall_email: String(payload.unpaywall_email || '').trim(),
     providers: payload.providers,
   });
 }
@@ -77,8 +81,8 @@ export function saveClientMcpSettings(payload) {
 /** True when the user has stored a Semantic Scholar API key (for deep search on alpha). */
 export function hasSemanticScholarApiKey(mcp = loadClientMcpSettings()) {
   const cfg = mcp?.providers?.semantic_scholar;
-  if (!cfg || typeof cfg !== "object") return false;
-  return Boolean(String(cfg.api_key || "").trim() || cfg.api_key_set);
+  if (!cfg || typeof cfg !== 'object') return false;
+  return Boolean(String(cfg.api_key || '').trim() || cfg.api_key_set);
 }
 
 /**
@@ -91,19 +95,19 @@ export function hasSemanticScholarApiKey(mcp = loadClientMcpSettings()) {
  */
 export function forceOpenAlexOnlyMcp() {
   const data = readJson(MCP_KEY);
-  if (!data || typeof data !== "object" || !data.providers) return false;
+  if (!data || typeof data !== 'object' || !data.providers) return false;
   const providers = data.providers;
   let changed = false;
   for (const [id, cfg] of Object.entries(providers)) {
-    if (!cfg || typeof cfg !== "object") continue;
-    const shouldEnable = id === "openalex";
+    if (!cfg || typeof cfg !== 'object') continue;
+    const shouldEnable = id === 'openalex';
     if (Boolean(cfg.enabled) !== shouldEnable) {
       providers[id] = { ...cfg, enabled: shouldEnable };
       changed = true;
     }
   }
   if (!providers.openalex) {
-    providers.openalex = { enabled: true, api_url: "https://api.openalex.org" };
+    providers.openalex = { enabled: true, api_url: 'https://api.openalex.org' };
     changed = true;
   }
   if (changed) writeJson(MCP_KEY, { ...data, providers });
@@ -111,19 +115,16 @@ export function forceOpenAlexOnlyMcp() {
 }
 
 export function clearClientCredentials() {
-  if (typeof window === "undefined") return;
+  if (typeof window === 'undefined') return;
   localStorage.removeItem(LLM_KEY);
   localStorage.removeItem(MCP_KEY);
   clearClientResearchSettings();
 }
 
-const RESEARCH_COOKIE = "maya_research_settings";
-const RESEARCH_COOKIE_MAX_AGE_SEC = 60 * 60 * 24 * 365;
-
 function readResearchCookie() {
-  if (typeof document === "undefined") return null;
+  if (typeof document === 'undefined') return null;
   const prefix = `${RESEARCH_COOKIE}=`;
-  const parts = document.cookie.split(";").map((part) => part.trim());
+  const parts = document.cookie.split(';').map((part) => part.trim());
   const entry = parts.find((part) => part.startsWith(prefix));
   if (!entry) return null;
   try {
@@ -133,21 +134,17 @@ function readResearchCookie() {
   }
 }
 
-function writeResearchCookie(value) {
-  if (typeof document === "undefined") return;
-  try {
-    const encoded = encodeURIComponent(JSON.stringify(value));
-    document.cookie = `${RESEARCH_COOKIE}=${encoded};path=/;max-age=${RESEARCH_COOKIE_MAX_AGE_SEC};SameSite=Lax`;
-  } catch {
-    // Ignore quota / encoding errors.
-  }
+function clearResearchCookie() {
+  if (typeof document === 'undefined') return;
+  document.cookie = `${RESEARCH_COOKIE}=;path=/;max-age=0;SameSite=Lax`;
 }
 
-export function loadClientResearchSettings() {
-  const data = readResearchCookie();
-  if (!data || typeof data !== "object") return null;
-  const graderMode = String(data.grader_mode || "balanced").trim().toLowerCase();
-  if (!["strict", "balanced", "open"].includes(graderMode)) return null;
+function normalizeResearchPayload(data) {
+  if (!data || typeof data !== 'object') return null;
+  const graderMode = String(data.grader_mode || 'balanced')
+    .trim()
+    .toLowerCase();
+  if (!['strict', 'balanced', 'open'].includes(graderMode)) return null;
   const refs = Number(data.deep_search_refs_per_paper);
   const limit = Number(data.max_results_per_searcher);
   const cutoff = Number(data.strict_score_cutoff_pct);
@@ -163,41 +160,44 @@ export function loadClientResearchSettings() {
   };
 }
 
+export function loadClientResearchSettings() {
+  const fromStorage = normalizeResearchPayload(readJson(RESEARCH_KEY));
+  if (fromStorage) return fromStorage;
+
+  // One-time migration from the old cookie (cookies were sent to the server).
+  const fromCookie = normalizeResearchPayload(readResearchCookie());
+  if (fromCookie) {
+    writeJson(RESEARCH_KEY, fromCookie);
+    clearResearchCookie();
+    return fromCookie;
+  }
+  return null;
+}
+
 export function saveClientResearchSettings(payload) {
-  if (!payload) return;
-  const graderMode = String(payload.grader_mode || "balanced").trim().toLowerCase();
-  if (!["strict", "balanced", "open"].includes(graderMode)) return;
-  const refs = Number(payload.deep_search_refs_per_paper);
-  const limit = Number(payload.max_results_per_searcher);
-  const cutoff = Number(payload.strict_score_cutoff_pct);
-  if (!Number.isFinite(refs) || refs < 1) return;
-  if (!Number.isFinite(limit) || limit < 1) return;
-  if (!Number.isFinite(cutoff) || cutoff < 1) return;
-  writeResearchCookie({
-    version: payload.version || 1,
-    deep_search_refs_per_paper: refs,
-    max_results_per_searcher: limit,
-    grader_mode: graderMode,
-    strict_score_cutoff_pct: cutoff,
-  });
+  const normalized = normalizeResearchPayload(payload);
+  if (!normalized) return;
+  writeJson(RESEARCH_KEY, normalized);
+  clearResearchCookie();
 }
 
 export function clearClientResearchSettings() {
-  if (typeof document === "undefined") return;
-  document.cookie = `${RESEARCH_COOKIE}=;path=/;max-age=0;SameSite=Lax`;
+  if (typeof window !== 'undefined') {
+    localStorage.removeItem(RESEARCH_KEY);
+  }
+  clearResearchCookie();
 }
 
 export function clientCredentialsReady() {
   const llm = loadClientLlmSettings();
   const mcp = loadClientMcpSettings();
-  const model = String(llm?.model || "").trim();
-  const baseUrl = String(llm?.base_url || "").trim();
-  const apiKey = String(llm?.api_key || "").trim();
+  const model = String(llm?.model || '').trim();
+  const baseUrl = String(llm?.base_url || '').trim();
+  const apiKey = String(llm?.api_key || '').trim();
   const connectionVerified = Boolean(llm?.connection_verified);
   const modelReady =
-    Boolean(model) &&
-    (connectionVerified || apiKey.length > 0 || baseUrl.length > 0);
-  const databaseReady = String(mcp?.unpaywall_email || "").includes("@");
+    Boolean(model) && (connectionVerified || apiKey.length > 0 || baseUrl.length > 0);
+  const databaseReady = String(mcp?.unpaywall_email || '').includes('@');
   return {
     ready: modelReady && databaseReady,
     modelReady,
@@ -211,5 +211,6 @@ export function clientCredentialsForRequest() {
   return {
     client_llm: loadClientLlmSettings(),
     client_mcp: loadClientMcpSettings(),
+    client_research: loadClientResearchSettings(),
   };
 }

@@ -4,17 +4,12 @@ Researcher agent — fetch full text, LLM highlights, validate via highlight too
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from maya.config import alpha_sequential_fulltext, researcher_fulltext_unlimited
 from maya.llm_budget import json_dumps_compact
-from maya.teams.results.researcher_chunks import (
-    needs_multi_pass_analysis,
-    split_document_into_researcher_chunks,
-)
 from maya.teams.research.schemas.types import ResearchReport, ScoredPaper
 from maya.teams.results.agents._llm_json import (
     invoke_json_with_retry,
@@ -25,14 +20,18 @@ from maya.teams.results.fulltext_access import FulltextAccess, classify_fetch_er
 from maya.teams.results.highlight_targets import highlight_targets_for_document
 from maya.teams.results.mcp.fetch import ToolCaller, fetch_paper_fulltext_sync
 from maya.teams.results.mcp.highlight_tool import highlight_sections
+from maya.teams.results.researcher_chunks import (
+    needs_multi_pass_analysis,
+    split_document_into_researcher_chunks,
+)
 from maya.teams.results.schemas.types import (
     AnalysisTask,
     FailedAnalysisTask,
     FullPaperDocument,
-    HighlightRecordInput,
     PaperAnalysis,
     Team2State,
 )
+
 
 def _researcher_system(
     *,
@@ -85,6 +84,7 @@ def _researcher_system(
             "- sections_read: ids of sections you used."
         )
     )
+
 
 ABSTRACT_RESEARCHER_SYSTEM = SystemMessage(
     content=(
@@ -177,9 +177,7 @@ def _research_payload(
         "extracted": scored_paper.get("extracted"),
     }
     if abstract_only:
-        paper_block["note"] = (
-            "Full PDF unavailable; analysis is limited to the abstract below."
-        )
+        paper_block["note"] = "Full PDF unavailable; analysis is limited to the abstract below."
 
     payload: dict[str, Any] = {
         "user_prompt": research_report.get("user_prompt"),
@@ -381,9 +379,7 @@ def _run_researcher_passes(
                     },
                     document,
                 )
-                existing_ids = {
-                    highlight.get("highlight_id") for highlight in merged_highlights
-                }
+                existing_ids = {highlight.get("highlight_id") for highlight in merged_highlights}
                 for highlight in retry_tool["highlights"]:
                     hid = highlight.get("highlight_id")
                     if hid not in existing_ids:
@@ -419,9 +415,7 @@ def _analysis_from_llm(
 ) -> PaperAnalysis:
     candidate_id = scored_paper["candidate"]["candidate_id"]
     summary = str(data.get("executive_summary") or "").strip()
-    sections_read = [
-        str(s) for s in (data.get("sections_read") or []) if str(s).strip()
-    ]
+    sections_read = [str(s) for s in (data.get("sections_read") or []) if str(s).strip()]
     highlights = tool_result["highlights"]
 
     if highlights:
@@ -610,16 +604,21 @@ def analyze_paper(
                 model=model,
             )
             return analysis, None, document, usage_events
-        return {
-            "candidate_id": candidate_id,
-            "scored_paper": scored_paper,
-            "highlights": [],
-            "executive_summary": "",
-            "sections_read": [],
-            "analysis_status": "failed",
-            "fulltext_access": "upload_missing",
-            "error": "user upload full text not available on state",
-        }, None, None, []
+        return (
+            {
+                "candidate_id": candidate_id,
+                "scored_paper": scored_paper,
+                "highlights": [],
+                "executive_summary": "",
+                "sections_read": [],
+                "analysis_status": "failed",
+                "fulltext_access": "upload_missing",
+                "error": "user upload full text not available on state",
+            },
+            None,
+            None,
+            [],
+        )
 
     fetch = fetch_paper_fulltext_sync(
         scored_paper,
@@ -731,16 +730,8 @@ def run_researcher(
             )
             continue
 
-        upload_slice = (
-            {cid: upload_fulltext[cid]}
-            if cid in upload_fulltext
-            else None
-        )
-        path_slice = (
-            {cid: upload_paths[cid]}
-            if cid in upload_paths
-            else None
-        )
+        upload_slice = {cid: upload_fulltext[cid]} if cid in upload_fulltext else None
+        path_slice = {cid: upload_paths[cid]} if cid in upload_paths else None
         analysis, failed, document, usage_events = analyze_paper(
             paper,
             research_report,
@@ -819,11 +810,7 @@ def run_researcher_sequential(
                 )
                 continue
 
-            path_slice = (
-                {cid: upload_paths[cid]}
-                if cid in upload_paths
-                else None
-            )
+            path_slice = {cid: upload_paths[cid]} if cid in upload_paths else None
             analysis, failed, document, usage_events = analyze_paper(
                 paper,
                 research_report,

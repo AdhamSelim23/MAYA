@@ -19,13 +19,13 @@ from maya_papers_mcp.config import (
     get_http_timeout_sec,
     get_user_agent,
 )
-from maya_papers_mcp.query_keywords import compose_arxiv_search_query, extract_search_keywords
 from maya_papers_mcp.normalize import (
     arxiv_abs_url,
     maya_paper_record,
     normalize_doi,
     parse_arxiv_id_from_url,
 )
+from maya_papers_mcp.query_keywords import compose_arxiv_search_query, extract_search_keywords
 from maya_papers_mcp.rate_limit import arxiv_rate_slot, bump_arxiv_cooldown, wait_for_arxiv
 
 
@@ -220,7 +220,7 @@ def _search_arxiv_batched(search_query: str, limit: int) -> list[dict[str, Any]]
         }
         try:
             xml_text = _fetch_atom_xml(params)
-        except (TimeoutError, httpx.HTTPStatusError) as exc:
+        except (TimeoutError, httpx.HTTPStatusError):
             if results:
                 break
             raise

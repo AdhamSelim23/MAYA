@@ -11,8 +11,9 @@ parallel ``Send`` workers may run on threads that do not inherit context vars.
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
 from contextvars import ContextVar
-from typing import Any, Callable
+from typing import Any
 
 GraderBatchCallback = Callable[[dict[str, Any]], None]
 ScorerBatchCallback = Callable[[dict[str, Any]], None]

@@ -1,4 +1,4 @@
-import { DEFAULT_EXTRACTION_SCHEME } from "../constants.js";
+import { DEFAULT_EXTRACTION_SCHEME } from '../constants.js';
 import {
   TUTORIAL_MACRO_PLAN,
   TUTORIAL_MACRO_PLAN_CONFIRM,
@@ -16,7 +16,7 @@ import {
   TUTORIAL_THREAD_ID,
   TUTORIAL_TOKEN_USAGE,
   TUTORIAL_VARIANTS,
-} from "./data.js";
+} from './data.js';
 
 const PAPERS_IDS = TUTORIAL_SCORED_PAPERS.map((p) => p.candidate.candidate_id);
 
@@ -36,33 +36,31 @@ const PAPERS_IDS = TUTORIAL_SCORED_PAPERS.map((p) => p.candidate.candidate_id);
 
 export const TUTORIAL_STEPS = [
   {
-    id: "main",
-    title: "Welcome to MAYA",
-    body:
-      "MAYA turns a research question into a guided literature review. This tutorial uses the fixed prompt “AI in education” and walks through every stage. No model or database is contacted. Deep search is enabled here to show how MAYA can follow references from accepted papers.",
+    id: 'main',
+    title: 'Welcome to MAYA',
+    body: 'MAYA turns a research question into a guided literature review. This tutorial uses the fixed prompt “AI in education” and walks through every stage. No model or database is contacted. Deep search is enabled here to show how MAYA can follow references from accepted papers.',
     highlights: [
-      { target: "search-card", label: "Your question" },
-      { target: "deep-search-toggle", label: "Deep search" },
-      { target: "sidebar-settings", label: "Settings", variant: "callout" },
-      { target: "sidebar-database", label: "Database", variant: "callout" },
+      { target: 'search-card', label: 'Your question' },
+      { target: 'deep-search-toggle', label: 'Deep search' },
+      { target: 'sidebar-settings', label: 'Settings', variant: 'callout' },
+      { target: 'sidebar-database', label: 'Database', variant: 'callout' },
     ],
     apply: () => ({
       userPrompt: TUTORIAL_PROMPT,
       deepSearch: true,
-      sessionId: "",
+      sessionId: '',
       response: null,
       finalState: null,
       busy: false,
       processing: false,
-      error: "",
+      error: '',
     }),
   },
   {
-    id: "plan-loading",
-    title: "Macro plan",
-    body:
-      "The Conductor loads prior memory (if any), then plans Team 1 (search & score) and Team 2 (full-text analysis & draft).",
-    highlights: [{ target: "phase-loading", label: "Planning" }],
+    id: 'plan-loading',
+    title: 'Macro plan',
+    body: 'The Conductor loads prior memory (if any), then plans Team 1 (search & score) and Team 2 (full-text analysis & draft).',
+    highlights: [{ target: 'phase-loading', label: 'Planning' }],
     apply: () => ({
       sessionId: TUTORIAL_THREAD_ID,
       busy: true,
@@ -70,23 +68,22 @@ export const TUTORIAL_STEPS = [
       response: {
         session_id: TUTORIAL_THREAD_ID,
         thread_id: TUTORIAL_THREAD_ID,
-        step: "planning",
-        phase: "planning",
+        step: 'planning',
+        phase: 'planning',
         user_prompt: TUTORIAL_PROMPT,
         deep_search_enabled: true,
         job_running: true,
         macro_plan: TUTORIAL_MACRO_PLAN,
-        progress: { team: "conductor", phase: "planning" },
+        progress: { team: 'conductor', phase: 'planning' },
       },
       finalState: null,
     }),
   },
   {
-    id: "g1-variants",
-    title: "Gate 1 — Interpretations",
-    body:
-      "The Prompt Handler proposes ways to read your question. You choose which angles Team 1 should search for.",
-    highlights: [{ target: "g1-variants", label: "Interpretations" }],
+    id: 'g1-variants',
+    title: 'Gate 1 — Interpretations',
+    body: 'The Prompt Handler proposes ways to read your question. You choose which angles Team 1 should search for.',
+    highlights: [{ target: 'g1-variants', label: 'Interpretations' }],
     apply: () => ({
       busy: false,
       processing: false,
@@ -97,8 +94,8 @@ export const TUTORIAL_STEPS = [
       response: {
         session_id: TUTORIAL_THREAD_ID,
         thread_id: TUTORIAL_THREAD_ID,
-        step: "g1",
-        phase: "await_g1",
+        step: 'g1',
+        phase: 'await_g1',
         user_prompt: TUTORIAL_PROMPT,
         deep_search_enabled: true,
         job_running: false,
@@ -113,26 +110,24 @@ export const TUTORIAL_STEPS = [
     }),
   },
   {
-    id: "g1-tags",
-    title: "Gate 1 — Search tags",
-    body:
-      "Tags bundle keywords for each search mission. The Research Manager turns variants + tags into parallel Searcher tasks.",
-    highlights: [{ target: "g1-tags", label: "Search tags" }],
+    id: 'g1-tags',
+    title: 'Gate 1 — Search tags',
+    body: 'Tags bundle keywords for each search mission. The Research Manager turns variants + tags into parallel Searcher tasks.',
+    highlights: [{ target: 'g1-tags', label: 'Search tags' }],
     apply: () => ({}),
   },
   {
-    id: "g2-form",
-    title: "Gate 2 — Relevance rubric",
-    body:
-      "You confirm how papers will be scored: criteria, weights, and the formula Grader and Scorer agents use.",
-    highlights: [{ target: "g2-criteria", label: "Scoring criteria" }],
+    id: 'g2-form',
+    title: 'Gate 2 — Relevance rubric',
+    body: 'You confirm how papers will be scored: criteria, weights, and the formula Grader and Scorer agents use.',
+    highlights: [{ target: 'g2-criteria', label: 'Scoring criteria' }],
     apply: () => ({
       relevanceForm: TUTORIAL_RELEVANCE_FORM,
       response: {
         session_id: TUTORIAL_THREAD_ID,
         thread_id: TUTORIAL_THREAD_ID,
-        step: "g2",
-        phase: "await_g2",
+        step: 'g2',
+        phase: 'await_g2',
         user_prompt: TUTORIAL_PROMPT,
         deep_search_enabled: true,
         job_running: false,
@@ -142,29 +137,28 @@ export const TUTORIAL_STEPS = [
     }),
   },
   {
-    id: "team1-search",
-    title: "Team 1 — Searchers",
-    body:
-      "Searcher agents query the literature database in parallel. Each mission maps to one interpretation + tag set.",
-    highlights: [{ target: "search-missions", label: "Search missions" }],
+    id: 'team1-search',
+    title: 'Team 1 — Searchers',
+    body: 'Searcher agents query the literature database in parallel. Each mission maps to one interpretation + tag set.',
+    highlights: [{ target: 'search-missions', label: 'Search missions' }],
     apply: () => ({
       busy: true,
       processing: true,
       response: {
         session_id: TUTORIAL_THREAD_ID,
         thread_id: TUTORIAL_THREAD_ID,
-        step: "team1",
-        phase: "team1",
+        step: 'team1',
+        phase: 'team1',
         user_prompt: TUTORIAL_PROMPT,
         deep_search_enabled: true,
         job_running: true,
         macro_plan: TUTORIAL_MACRO_PLAN,
-        search_started_at: "2020-01-01T00:00:00.000Z",
+        search_started_at: '2020-01-01T00:00:00.000Z',
         search_elapsed_sec: 8,
         progress: {
-          team: "team1",
-          phase: "team1",
-          agent_id: "searcher",
+          team: 'team1',
+          phase: 'team1',
+          agent_id: 'searcher',
           searcher_count: 2,
           search_tasks_planned: 2,
           search_tasks_completed: 2,
@@ -176,26 +170,25 @@ export const TUTORIAL_STEPS = [
     }),
   },
   {
-    id: "team1-grade",
-    title: "Team 1 — Graders",
-    body:
-      "Graders read abstracts and decide keep/reject against your extraction scheme before expensive scoring.",
-    highlights: [{ target: "grader-progress", label: "Grader progress" }],
+    id: 'team1-grade',
+    title: 'Team 1 — Graders',
+    body: 'Graders read abstracts and decide keep/reject against your extraction scheme before expensive scoring.',
+    highlights: [{ target: 'grader-progress', label: 'Grader progress' }],
     apply: () => ({
       response: {
         session_id: TUTORIAL_THREAD_ID,
         thread_id: TUTORIAL_THREAD_ID,
-        step: "team1",
-        phase: "team1",
+        step: 'team1',
+        phase: 'team1',
         user_prompt: TUTORIAL_PROMPT,
         deep_search_enabled: true,
         job_running: true,
         macro_plan: TUTORIAL_MACRO_PLAN,
         search_elapsed_sec: 14,
         progress: {
-          team: "team1",
-          phase: "team1",
-          agent_id: "grader",
+          team: 'team1',
+          phase: 'team1',
+          agent_id: 'grader',
           grader_count: 2,
           grader_batches_total: 1,
           grader_batches_done: 1,
@@ -207,26 +200,25 @@ export const TUTORIAL_STEPS = [
     }),
   },
   {
-    id: "team1-score",
-    title: "Team 1 — Scorers",
-    body:
-      "Scorers rank kept papers against your relevance rubric. Top papers are offered for full-text analysis.",
-    highlights: [{ target: "scorer-progress", label: "Scorer progress" }],
+    id: 'team1-score',
+    title: 'Team 1 — Scorers',
+    body: 'Scorers rank kept papers against your relevance rubric. Top papers are offered for full-text analysis.',
+    highlights: [{ target: 'scorer-progress', label: 'Scorer progress' }],
     apply: () => ({
       response: {
         session_id: TUTORIAL_THREAD_ID,
         thread_id: TUTORIAL_THREAD_ID,
-        step: "team1",
-        phase: "team1",
+        step: 'team1',
+        phase: 'team1',
         user_prompt: TUTORIAL_PROMPT,
         deep_search_enabled: true,
         job_running: true,
         macro_plan: TUTORIAL_MACRO_PLAN,
         search_elapsed_sec: 20,
         progress: {
-          team: "team1",
-          phase: "team1",
-          agent_id: "scorer",
+          team: 'team1',
+          phase: 'team1',
+          agent_id: 'scorer',
           scorer_count: 2,
           scorer_batches_total: 1,
           scorer_batches_done: 1,
@@ -238,11 +230,10 @@ export const TUTORIAL_STEPS = [
     }),
   },
   {
-    id: "g3-select",
-    title: "Gate 3 — Select papers",
-    body:
-      "Choose which scored papers Team 2 Researchers should read in full and highlight for your question. Papers discovered through reference-following are marked with a Deep search badge and show which accepted paper cited them.",
-    highlights: [{ target: "g3-papers", label: "Paper selection" }],
+    id: 'g3-select',
+    title: 'Gate 3 — Select papers',
+    body: 'Choose which scored papers Team 2 Researchers should read in full and highlight for your question. Papers discovered through reference-following are marked with a Deep search badge and show which accepted paper cited them.',
+    highlights: [{ target: 'g3-papers', label: 'Paper selection' }],
     apply: () => ({
       busy: false,
       processing: false,
@@ -251,8 +242,8 @@ export const TUTORIAL_STEPS = [
       response: {
         session_id: TUTORIAL_THREAD_ID,
         thread_id: TUTORIAL_THREAD_ID,
-        step: "g3",
-        phase: "await_g3",
+        step: 'g3',
+        phase: 'await_g3',
         user_prompt: TUTORIAL_PROMPT,
         deep_search_enabled: true,
         job_running: false,
@@ -263,27 +254,26 @@ export const TUTORIAL_STEPS = [
     }),
   },
   {
-    id: "team2-run",
-    title: "Team 2 — Researchers",
-    body:
-      "Researchers fetch full PDFs, identify relevant passages, and validate highlight quotes. A draft ranks findings.",
-    highlights: [{ target: "agent-progress", label: "Agent progress" }],
+    id: 'team2-run',
+    title: 'Team 2 — Researchers',
+    body: 'Researchers fetch full PDFs, identify relevant passages, and validate highlight quotes. A draft ranks findings.',
+    highlights: [{ target: 'agent-progress', label: 'Agent progress' }],
     apply: () => ({
       busy: true,
       processing: true,
       response: {
         session_id: TUTORIAL_THREAD_ID,
         thread_id: TUTORIAL_THREAD_ID,
-        step: "team2",
-        phase: "team2",
+        step: 'team2',
+        phase: 'team2',
         user_prompt: TUTORIAL_PROMPT,
         deep_search_enabled: true,
         job_running: true,
         macro_plan: TUTORIAL_MACRO_PLAN_TEAM2,
         progress: {
-          team: "team2",
-          phase: "team2",
-          agent_id: "researcher",
+          team: 'team2',
+          phase: 'team2',
+          agent_id: 'researcher',
           researchers_completed: 2,
           researchers_planned: 3,
         },
@@ -296,21 +286,20 @@ export const TUTORIAL_STEPS = [
     }),
   },
   {
-    id: "memory-save",
-    title: "Final gate — Save to memory",
-    body:
-      "After Team 2 finishes, MAYA asks whether to save the run under a thread id. Saved runs can be reused as memory for future research sessions.",
-    highlights: [{ target: "memory-save-gate", label: "Memory save" }],
+    id: 'memory-save',
+    title: 'Final gate — Save to memory',
+    body: 'After Team 2 finishes, MAYA asks whether to save the run under a thread id. Saved runs can be reused as memory for future research sessions.',
+    highlights: [{ target: 'memory-save-gate', label: 'Memory save' }],
     apply: () => ({
       busy: false,
       processing: false,
-      tutorialDoneTab: "summary",
+      tutorialDoneTab: 'summary',
       saveThreadId: TUTORIAL_THREAD_ID,
       response: {
         session_id: TUTORIAL_THREAD_ID,
         thread_id: TUTORIAL_THREAD_ID,
-        step: "g_confirm",
-        phase: "await_g_confirm",
+        step: 'g_confirm',
+        phase: 'await_g_confirm',
         user_prompt: TUTORIAL_PROMPT,
         deep_search_enabled: true,
         job_running: false,
@@ -325,11 +314,10 @@ export const TUTORIAL_STEPS = [
     }),
   },
   {
-    id: "done-summary",
-    title: "Results — Summary",
-    body:
-      "The run report lists papers found, analysis status, memory status, and links. Token usage is tracked per agent.",
-    highlights: [{ target: "done-tabs", label: "Result tabs" }],
+    id: 'done-summary',
+    title: 'Results — Summary',
+    body: 'The run report lists papers found, analysis status, memory status, and links. Token usage is tracked per agent.',
+    highlights: [{ target: 'done-tabs', label: 'Result tabs' }],
     apply: () => ({
       busy: false,
       processing: false,
@@ -337,8 +325,8 @@ export const TUTORIAL_STEPS = [
       response: {
         session_id: TUTORIAL_THREAD_ID,
         thread_id: TUTORIAL_THREAD_ID,
-        step: "done",
-        phase: "done",
+        step: 'done',
+        phase: 'done',
         user_prompt: TUTORIAL_PROMPT,
         deep_search_enabled: true,
         job_running: false,
@@ -352,23 +340,21 @@ export const TUTORIAL_STEPS = [
     }),
   },
   {
-    id: "done-highlights",
-    title: "Results — Highlights",
-    body:
-      "Each paper shows validated quotes from the full text, why they matter, and an optional highlighted PDF download.",
-    highlights: [{ target: "done-highlights", label: "Paper highlights" }],
+    id: 'done-highlights',
+    title: 'Results — Highlights',
+    body: 'Each paper shows validated quotes from the full text, why they matter, and an optional highlighted PDF download.',
+    highlights: [{ target: 'done-highlights', label: 'Paper highlights' }],
     apply: () => ({
-      tutorialDoneTab: "papers",
+      tutorialDoneTab: 'papers',
     }),
   },
   {
-    id: "done-finish",
-    title: "Tutorial complete",
-    body:
-      "You have seen the full MAYA workflow. Start a live run anytime with your own question — connect a model and database first.",
-    highlights: [{ target: "done-new-run", label: "New run" }],
+    id: 'done-finish',
+    title: 'Tutorial complete',
+    body: 'You have seen the full MAYA workflow. Start a live run anytime with your own question — connect a model and database first.',
+    highlights: [{ target: 'done-new-run', label: 'New run' }],
     apply: () => ({
-      tutorialDoneTab: "summary",
+      tutorialDoneTab: 'summary',
     }),
   },
 ];

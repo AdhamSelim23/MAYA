@@ -1,7 +1,7 @@
-import ContentPanel from "../components/layout/ContentPanel.jsx";
-import { ContinueFooter, HeaderBrand } from "../components/layout/SessionMeta.jsx";
-import PaperLinks from "../components/run/PaperLinks.jsx";
-import RejectedPapersPanel from "../components/run/RejectedPapersPanel.jsx";
+import ContentPanel from '../components/layout/ContentPanel.jsx';
+import { ContinueFooter, HeaderBrand } from '../components/layout/SessionMeta.jsx';
+import PaperLinks from '../components/run/PaperLinks.jsx';
+import RejectedPapersPanel from '../components/run/RejectedPapersPanel.jsx';
 import {
   deepSearchParentCitationCount,
   deepSearchParentInfluential,
@@ -10,7 +10,7 @@ import {
   stripTitleMarkup,
   formatRelevanceScore,
   isDeepSearchPaper,
-} from "../utils/paperLinks.js";
+} from '../utils/paperLinks.js';
 
 function GradingStat({ label, value }) {
   return (
@@ -70,20 +70,19 @@ export default function SelectPapersPage({
               onClick={onOpenUpload}
               disabled={busy || uploadBusy}
             >
-              {uploadBusy ? "Uploading…" : "Add PDF…"}
+              {uploadBusy ? 'Uploading…' : 'Add PDF…'}
             </button>
           </div>
           <ul className="maya-paper-select-list" data-tutorial="g3-papers">
             {papersOffered.map((p) => {
               const id = p.candidate?.candidate_id;
-              const isUpload = p.candidate?.source_db === "user_upload";
+              const isUpload = p.candidate?.source_db === 'user_upload';
               const isDeepSearch = isDeepSearchPaper(p);
               const sourceTitle = deepSearchSourceTitle(p);
               const parentCitationCount = deepSearchParentCitationCount(p);
-              const parentCitationLabel = formatDeepSearchParentCitation(
-                parentCitationCount,
-                { influential: deepSearchParentInfluential(p) },
-              );
+              const parentCitationLabel = formatDeepSearchParentCitation(parentCitationCount, {
+                influential: deepSearchParentInfluential(p),
+              });
               return (
                 <li key={id} className="maya-variant-item">
                   <input
@@ -102,7 +101,7 @@ export default function SelectPapersPage({
                       activeSource={database}
                       className="maya-paper-links-compact"
                     />
-                    <p className="maya-hint" style={{ margin: "4px 0 0" }}>
+                    <p className="maya-hint" style={{ margin: '4px 0 0' }}>
                       {isUpload
                         ? p.scorer_rationale
                         : `Score: ${formatRelevanceScore(p.relevance_score)} — ${p.scorer_rationale}`}
@@ -133,9 +132,7 @@ export default function SelectPapersPage({
           database={database}
           type="submit"
           disabled={team2Disabled || busy || uploadBusy || selectedIds.length === 0}
-          busyLabel={
-            team2Disabled ? "Paper Analysis currently Unavailable" : "Analyzing…"
-          }
+          busyLabel={team2Disabled ? 'Paper Analysis currently Unavailable' : 'Analyzing…'}
         />
       </form>
     </div>

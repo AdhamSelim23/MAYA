@@ -1,53 +1,68 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getReadiness, getStatus, resumeConductor, saveLlmSettings, saveMcpSettings, saveResearchSettings, startConductor, uploadUserPaper } from "./api.js";
-import { DEFAULT_EXTRACTION_SCHEME, isGateStep } from "./constants.js";
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AuthRequiredError,
+  getAuthStatus,
+  getReadiness,
+  getStatus,
+  resumeConductor,
+  saveLlmSettings,
+  saveMcpSettings,
+  saveResearchSettings,
+  setActiveOwnerToken,
+  getActiveOwnerToken,
+  startConductor,
+  uploadUserPaper,
+} from './api.js';
+import { hostDropMessage, isLikelyHostDropError } from './utils/hostDrop.js';
+import { DEFAULT_EXTRACTION_SCHEME, isGateStep } from './constants.js';
 import {
   loadClientLlmSettings,
   loadClientMcpSettings,
   loadClientResearchSettings,
   clientCredentialsReady,
   forceOpenAlexOnlyMcp,
-} from "./utils/clientCredentials.js";
+} from './utils/clientCredentials.js';
 import {
   ensureNotificationPermission,
   notifyIfGateWaiting,
   resetGateNotificationDedup,
-} from "./utils/browserNotifications.js";
+} from './utils/browserNotifications.js';
 import {
   clearPersistedSession,
   loadPersistedSession,
   persistSession,
-} from "./utils/sessionPersistence.js";
-import { filterRejectedEntries } from "./utils/paperLinks.js";
-import CancelRunDialog from "./components/CancelRunDialog.jsx";
-import UploadPaperDialog from "./components/UploadPaperDialog.jsx";
-import AppShell from "./components/layout/AppShell.jsx";
-import { BrandTransitionProvider } from "./components/layout/BrandTransition.jsx";
-import PageTransition from "./components/layout/PageTransition.jsx";
-import SettingsDrawer from "./components/SettingsDrawer.jsx";
-import McpSettingsDialog from "./components/McpSettingsDialog.jsx";
-import MainPage from "./pages/MainPage.jsx";
-import RunningPage from "./pages/RunningPage.jsx";
-import SearchersPage from "./pages/SearchersPage.jsx";
-import PhaseLoadingPage from "./pages/PhaseLoadingPage.jsx";
-import DonePage from "./pages/DonePage.jsx";
-import ConfirmSearchPage from "./pages/ConfirmSearchPage.jsx";
-import ConfirmFormPage from "./pages/ConfirmFormPage.jsx";
-import SelectPapersPage from "./pages/SelectPapersPage.jsx";
-import WorkflowFallbackPage from "./pages/WorkflowFallbackPage.jsx";
-import TutorialOfferDialog from "./components/TutorialOfferDialog.jsx";
-import TutorialCoach from "./components/TutorialCoach.jsx";
-import { getTutorialStep, tutorialStepCount } from "./tutorial/steps.js";
+} from './utils/sessionPersistence.js';
+import { filterRejectedEntries } from './utils/paperLinks.js';
+import CancelRunDialog from './components/CancelRunDialog.jsx';
+import UploadPaperDialog from './components/UploadPaperDialog.jsx';
+import AppShell from './components/layout/AppShell.jsx';
+import { BrandTransitionProvider } from './components/layout/BrandTransition.jsx';
+import PageTransition from './components/layout/PageTransition.jsx';
+import SettingsDrawer from './components/SettingsDrawer.jsx';
+import McpSettingsDialog from './components/McpSettingsDialog.jsx';
+import MainPage from './pages/MainPage.jsx';
+import SiteAccessPage from './pages/SiteAccessPage.jsx';
+import RunningPage from './pages/RunningPage.jsx';
+import SearchersPage from './pages/SearchersPage.jsx';
+import PhaseLoadingPage from './pages/PhaseLoadingPage.jsx';
+import DonePage from './pages/DonePage.jsx';
+import ConfirmSearchPage from './pages/ConfirmSearchPage.jsx';
+import ConfirmFormPage from './pages/ConfirmFormPage.jsx';
+import SelectPapersPage from './pages/SelectPapersPage.jsx';
+import WorkflowFallbackPage from './pages/WorkflowFallbackPage.jsx';
+import TutorialOfferDialog from './components/TutorialOfferDialog.jsx';
+import TutorialCoach from './components/TutorialCoach.jsx';
+import { getTutorialStep, tutorialStepCount } from './tutorial/steps.js';
 
 function newTag() {
-  return { id: `tag_${Date.now()}`, label: "New tag", description: "", search_terms: [] };
+  return { id: `tag_${Date.now()}`, label: 'New tag', description: '', search_terms: [] };
 }
 
 function newVariant() {
   return {
     id: `user_${Date.now()}`,
-    label: "My interpretation",
-    interpretation_text: "",
+    label: 'My interpretation',
+    interpretation_text: '',
     user_added: true,
   };
 }
@@ -61,33 +76,33 @@ function selectedVariantsValid(variants, selectedIds) {
 }
 
 function newField() {
-  return { key: "field_key", label: "New field", type: "string", required: false };
+  return { key: 'field_key', label: 'New field', type: 'string', required: false };
 }
 
 function newCriterion() {
   return {
     id: `c_${Date.now()}`,
-    name: "Criterion",
-    description: "",
+    name: 'Criterion',
+    description: '',
     weight: 0.25,
-    scoring_guide: "0-1",
+    scoring_guide: '0-1',
   };
 }
 
 export default function App() {
-  const [userPrompt, setUserPrompt] = useState("");
-  const [threadId, setThreadId] = useState("");
+  const [userPrompt, setUserPrompt] = useState('');
+  const [threadId, setThreadId] = useState('');
   /** Only user-typed thread id — never the server-assigned session id. */
-  const userThreadIdRef = useRef("");
+  const userThreadIdRef = useRef('');
   const [deepSearch, setDeepSearch] = useState(false);
-  const [sessionId, setSessionId] = useState("");
+  const [sessionId, setSessionId] = useState('');
   const [response, setResponse] = useState(null);
   const [finalState, setFinalState] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
   const [processing, setProcessing] = useState(false);
   const [readiness, setReadiness] = useState(null);
-  const [readinessError, setReadinessError] = useState("");
+  const [readinessError, setReadinessError] = useState('');
   const [credentialsRevision, setCredentialsRevision] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mcpSettingsOpen, setMcpSettingsOpen] = useState(false);
@@ -96,6 +111,10 @@ export default function App() {
   const [tutorialActive, setTutorialActive] = useState(false);
   const [tutorialStepIndex, setTutorialStepIndex] = useState(0);
   const [tutorialDoneTab, setTutorialDoneTab] = useState(null);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [siteAuthRequired, setSiteAuthRequired] = useState(false);
+  const [siteAuthenticated, setSiteAuthenticated] = useState(false);
+  const [authBootstrapKey, setAuthBootstrapKey] = useState(0);
 
   const [variants, setVariants] = useState([]);
   const [selectedVariantIds, setSelectedVariantIds] = useState([]);
@@ -108,15 +127,15 @@ export default function App() {
   const [uploadBusy, setUploadBusy] = useState(false);
   const [reinstatedPapers, setReinstatedPapers] = useState([]);
   const [selectedPaperIds, setSelectedPaperIds] = useState([]);
-  const [storageMode, setStorageMode] = useState("compact");
-  const [saveThreadId, setSaveThreadId] = useState("");
-  const [restoringSession, setRestoringSession] = useState(() =>
-    Boolean(loadPersistedSession()),
-  );
+  const [storageMode, setStorageMode] = useState('compact');
+  const [saveThreadId, setSaveThreadId] = useState('');
+  const [restoringSession, setRestoringSession] = useState(() => Boolean(loadPersistedSession()));
   const gateSyncedRef = useRef(new Set());
+  const statusFailCountRef = useRef(0);
+  const lastRunPhaseRef = useRef('');
 
   const display = finalState || response;
-  const step = display?.step || (sessionId ? "running" : "start");
+  const step = display?.step || (sessionId ? 'running' : 'start');
   const macroPlan = display?.macro_plan;
   const progress = display?.progress;
   const jobRunning = Boolean(display?.job_running);
@@ -124,12 +143,16 @@ export default function App() {
   const gateWaiting = isGateStep(step) && !jobRunning;
 
   const loadReadiness = useCallback(async () => {
-    setReadinessError("");
+    setReadinessError('');
     try {
       const data = await getReadiness();
       setReadiness(data);
       return data;
     } catch (err) {
+      if (err instanceof AuthRequiredError) {
+        setSiteAuthRequired(true);
+        setSiteAuthenticated(false);
+      }
       setReadiness(null);
       setReadinessError(err.message || String(err));
       return null;
@@ -143,7 +166,7 @@ export default function App() {
 
   const localCredentials = useMemo(
     () => clientCredentialsReady(),
-    [credentialsRevision, readiness?.client_credentials_only],
+    [credentialsRevision, readiness?.client_credentials_only]
   );
 
   const clientCredentialsOnly = Boolean(readiness?.client_credentials_only);
@@ -165,6 +188,36 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
 
+    async function checkSiteAuth() {
+      setAuthChecking(true);
+      try {
+        const status = await getAuthStatus();
+        if (cancelled) return;
+        setSiteAuthRequired(Boolean(status.required));
+        setSiteAuthenticated(Boolean(status.authenticated));
+      } catch (err) {
+        if (cancelled) return;
+        // Fail closed only when the server reports auth is required.
+        setSiteAuthRequired(false);
+        setSiteAuthenticated(true);
+        setReadinessError(err.message || String(err));
+      } finally {
+        if (!cancelled) setAuthChecking(false);
+      }
+    }
+
+    checkSiteAuth();
+    return () => {
+      cancelled = true;
+    };
+  }, [authBootstrapKey]);
+
+  useEffect(() => {
+    if (authChecking) return;
+    if (siteAuthRequired && !siteAuthenticated) return;
+
+    let cancelled = false;
+
     async function bootstrapCredentialsAndReadiness() {
       let data = null;
       try {
@@ -172,6 +225,10 @@ export default function App() {
         if (!cancelled) setReadiness(data);
       } catch (err) {
         if (!cancelled) {
+          if (err instanceof AuthRequiredError) {
+            setSiteAuthRequired(true);
+            setSiteAuthenticated(false);
+          }
           setReadiness(null);
           setReadinessError(err.message || String(err));
         }
@@ -184,14 +241,7 @@ export default function App() {
         if (forceOpenAlexOnlyMcp() && !cancelled) {
           setCredentialsRevision((value) => value + 1);
         }
-        const research = loadClientResearchSettings();
-        if (research) {
-          try {
-            await saveResearchSettings(research);
-          } catch {
-            // Cookie settings may be stale — user can re-save in Settings.
-          }
-        }
+        // Research prefs stay on-device only — do not push to shared server disk.
         return;
       }
 
@@ -220,21 +270,21 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [loadReadiness]);
+  }, [authChecking, siteAuthRequired, siteAuthenticated, authBootstrapKey, loadReadiness]);
 
   useEffect(() => {
     const root = document.documentElement;
     if (!tutorialActive) {
-      root.classList.remove("maya-tutorial-scroll-lock");
+      root.classList.remove('maya-tutorial-scroll-lock');
       return undefined;
     }
 
     const applyScrollLock = () => {
-      const panelBody = document.querySelector(".maya-main-content .maya-panel-body");
+      const panelBody = document.querySelector('.maya-main-content .maya-panel-body');
       if (panelBody) {
-        root.classList.remove("maya-tutorial-scroll-lock");
+        root.classList.remove('maya-tutorial-scroll-lock');
       } else {
-        root.classList.add("maya-tutorial-scroll-lock");
+        root.classList.add('maya-tutorial-scroll-lock');
       }
     };
 
@@ -242,7 +292,7 @@ export default function App() {
     const raf = requestAnimationFrame(applyScrollLock);
     return () => {
       cancelAnimationFrame(raf);
-      root.classList.remove("maya-tutorial-scroll-lock");
+      root.classList.remove('maya-tutorial-scroll-lock');
     };
   }, [tutorialActive, tutorialStepIndex]);
 
@@ -254,6 +304,9 @@ export default function App() {
     }
 
     let cancelled = false;
+    if (saved.ownerToken) {
+      setActiveOwnerToken(saved.ownerToken);
+    }
 
     async function restore() {
       try {
@@ -262,10 +315,12 @@ export default function App() {
         applyStatusResponse(data, {
           userPrompt: saved.userPrompt,
           threadId: saved.threadId,
+          ownerToken: saved.ownerToken,
         });
       } catch (err) {
         if (cancelled) return;
         clearPersistedSession();
+        setActiveOwnerToken('');
         setError(err.message || String(err));
       } finally {
         if (!cancelled) setRestoringSession(false);
@@ -283,36 +338,60 @@ export default function App() {
     if (!sessionId) return undefined;
     if (!busy && !gateWaiting && !jobRunning) return undefined;
     let cancelled = false;
+    statusFailCountRef.current = 0;
 
     async function tick() {
       try {
         const data = await getStatus(sessionId);
         if (cancelled) return;
+        statusFailCountRef.current = 0;
+        if (data.phase) lastRunPhaseRef.current = String(data.phase);
+        if (data.progress?.team) {
+          lastRunPhaseRef.current = String(data.progress.team);
+        }
         setResponse(data);
         if (!data.job_running) {
           syncGateStateFromResponse(data);
           notifyIfGateWaiting(data);
-          if (data.step === "done") {
+          if (data.step === 'done') {
             setFinalState(data);
             persistSession({
               sessionId: data.session_id || sessionId,
               userPrompt: data.user_prompt || userPrompt,
               threadId: userThreadIdRef.current,
+              ownerToken: getActiveOwnerToken(),
             });
-            setSessionId("");
+            setSessionId('');
           }
-          if (data.job_error || data.step === "failed") {
-            setError(data.job_error || data.error || "Run failed");
+          if (data.job_error || data.step === 'failed') {
+            setError(data.job_error || data.error || 'Run failed');
           }
           setBusy(false);
           setProcessing(false);
         }
       } catch (err) {
-        if (!cancelled) {
-          setError(err.message || String(err));
-          setBusy(false);
-          setProcessing(false);
+        if (cancelled) return;
+        statusFailCountRef.current += 1;
+        const fails = statusFailCountRef.current;
+        const drop = isLikelyHostDropError(err);
+        // Tolerate brief blips; after several misses assume the host dropped
+        // (common free-tier OOM → 502 while Team 2 was running).
+        if (drop && fails < 3) {
+          return;
         }
+        const phaseOrTeam = lastRunPhaseRef.current || '';
+        if (drop) {
+          setError(
+            hostDropMessage({
+              phase: phaseOrTeam,
+              team: phaseOrTeam,
+            })
+          );
+        } else {
+          setError(err.message || String(err));
+        }
+        setBusy(false);
+        setProcessing(false);
       }
     }
 
@@ -322,7 +401,7 @@ export default function App() {
       cancelled = true;
       clearInterval(id);
     };
-  }, [sessionId, busy, gateWaiting, jobRunning, tutorialActive]);
+  }, [sessionId, busy, gateWaiting, jobRunning, tutorialActive, userPrompt]);
 
   const canStartRun =
     !tutorialActive &&
@@ -349,11 +428,9 @@ export default function App() {
   const gradingCountsForG3 = useMemo(() => {
     const stats = display?.research_report?.stats;
     const accepted =
-      typeof stats?.graded_kept === "number" ? stats.graded_kept : papersOffered.length;
+      typeof stats?.graded_kept === 'number' ? stats.graded_kept : papersOffered.length;
     const rejected =
-      typeof stats?.graded_rejected === "number"
-        ? stats.graded_rejected
-        : rejectedForG3.length;
+      typeof stats?.graded_rejected === 'number' ? stats.graded_rejected : rejectedForG3.length;
     return { accepted, rejected };
   }, [display, papersOffered.length, rejectedForG3.length]);
 
@@ -376,7 +453,7 @@ export default function App() {
 
   const reinstatedIds = useMemo(
     () => reinstatedPapers.map((p) => p.candidate?.candidate_id).filter(Boolean),
-    [reinstatedPapers],
+    [reinstatedPapers]
   );
 
   const team2Disabled = useMemo(() => {
@@ -386,22 +463,22 @@ export default function App() {
 
   const sessionMeta = tutorialActive
     ? {
-        threadId: "tutorial",
-        model: "Tutorial (offline)",
-        database: "Scripted data",
+        threadId: 'tutorial',
+        model: 'Tutorial (offline)',
+        database: 'Scripted data',
       }
     : {
         threadId: display?.thread_id || threadId,
         model:
-          (clientCredentialsOnly ? localCredentials.llm?.model : "") ||
+          (clientCredentialsOnly ? localCredentials.llm?.model : '') ||
           readiness?.llm_settings?.model ||
           readiness?.checks?.llm_model ||
-          "—",
+          '—',
         database: clientCredentialsOnly
-          ? "openalex"
+          ? 'openalex'
           : readiness?.mcp_settings?.active_source ||
             readiness?.mcp_settings?.enabled_sources?.[0] ||
-            "—",
+            '—',
       };
 
   function applyTutorialStepPatch(patch) {
@@ -425,12 +502,12 @@ export default function App() {
   }
 
   function resetTutorialRunState() {
-    setSessionId("");
+    setSessionId('');
     setResponse(null);
     setFinalState(null);
     setBusy(false);
     setProcessing(false);
-    setError("");
+    setError('');
     setVariants([]);
     setSelectedVariantIds([]);
     setTags([]);
@@ -440,7 +517,7 @@ export default function App() {
     setSelectedPaperIds([]);
     setTutorialDoneTab(null);
     setDeepSearch(false);
-    setSaveThreadId("");
+    setSaveThreadId('');
     gateSyncedRef.current = new Set();
   }
 
@@ -458,11 +535,11 @@ export default function App() {
     setTutorialOfferOpen(false);
     clearPersistedSession();
     resetGateNotificationDedup();
-    userThreadIdRef.current = "";
-    setThreadId("");
+    userThreadIdRef.current = '';
+    setThreadId('');
     setDeepSearch(false);
     setTutorialActive(true);
-    setError("");
+    setError('');
     goToTutorialStep(0);
   }
 
@@ -490,7 +567,7 @@ export default function App() {
   const tutorialStep = tutorialActive ? getTutorialStep(tutorialStepIndex) : null;
 
   function syncGateStateFromResponse(res) {
-    const sid = res.session_id || sessionId || "";
+    const sid = res.session_id || sessionId || '';
 
     if (res.g1) {
       const key = `${sid}:g1`;
@@ -502,8 +579,7 @@ export default function App() {
       }
     }
     const g2Payload =
-      res.g2 ||
-      (res.pending_interrupt?.kind === "g2" ? res.pending_interrupt.payload : null);
+      res.g2 || (res.pending_interrupt?.kind === 'g2' ? res.pending_interrupt.payload : null);
     if (g2Payload?.relevance_form_draft) {
       const key = `${sid}:g2`;
       if (!gateSyncedRef.current.has(key)) {
@@ -524,20 +600,26 @@ export default function App() {
           [
             ...offered.map((p) => p.candidate?.candidate_id),
             ...uploads.map((p) => p.candidate?.candidate_id),
-          ].filter(Boolean),
+          ].filter(Boolean)
         );
       }
     }
-    if (res.step === "g_confirm" || res.memory_preview) {
+    if (res.step === 'g_confirm' || res.memory_preview) {
       const prev = res.memory_preview || res.g_confirm || {};
-      setStorageMode(prev.storage_mode_default || "compact");
-      setSaveThreadId(prev.thread_id || res.thread_id || "");
+      setStorageMode(prev.storage_mode_default || 'compact');
+      setSaveThreadId(prev.thread_id || res.thread_id || '');
     }
   }
 
   function applyStatusResponse(res, saved = null) {
     setResponse(res);
     syncGateStateFromResponse(res);
+
+    if (res.owner_token) {
+      setActiveOwnerToken(res.owner_token);
+    } else if (saved?.ownerToken) {
+      setActiveOwnerToken(saved.ownerToken);
+    }
 
     const nextPrompt = saved?.userPrompt ?? res.user_prompt ?? userPrompt;
     if (res.user_prompt || saved?.userPrompt) setUserPrompt(nextPrompt);
@@ -552,6 +634,7 @@ export default function App() {
         sessionId: sid,
         userPrompt: nextPrompt,
         threadId: userThreadIdRef.current,
+        ownerToken: res.owner_token || saved?.ownerToken || getActiveOwnerToken(),
       });
     }
 
@@ -562,16 +645,16 @@ export default function App() {
       return;
     }
 
-    if (res.step === "done") {
+    if (res.step === 'done') {
       setFinalState(res);
-      setSessionId(sid || "");
+      setSessionId(sid || '');
       setBusy(false);
       setProcessing(false);
       return;
     }
 
-    if (res.step === "failed") {
-      setError(res.job_error || res.error || "Run failed");
+    if (res.step === 'failed') {
+      setError(res.job_error || res.error || 'Run failed');
       if (sid) setSessionId(sid);
       setBusy(false);
       setProcessing(false);
@@ -595,7 +678,7 @@ export default function App() {
 
   async function handleStart(e) {
     e?.preventDefault();
-    setError("");
+    setError('');
     setBusy(true);
     setFinalState(null);
     resetGateNotificationDedup();
@@ -615,7 +698,7 @@ export default function App() {
 
   async function doResume(payload) {
     if (!sessionId) return;
-    setError("");
+    setError('');
     setBusy(true);
     setProcessing(true);
     try {
@@ -632,13 +715,14 @@ export default function App() {
     resetGateNotificationDedup();
     gateSyncedRef.current = new Set();
     clearPersistedSession();
-    userThreadIdRef.current = "";
-    setSaveThreadId("");
-    setThreadId("");
-    setSessionId("");
+    setActiveOwnerToken('');
+    userThreadIdRef.current = '';
+    setSaveThreadId('');
+    setThreadId('');
+    setSessionId('');
     setResponse(null);
     setFinalState(null);
-    setError("");
+    setError('');
     setProcessing(false);
     setBusy(false);
     setPapersOffered([]);
@@ -654,9 +738,9 @@ export default function App() {
   const phaseLoading = useMemo(() => {
     if (!sessionId || gateWaiting) return false;
     if (busy && processing && !jobRunning) return true;
-    if (busy && jobRunning && display?.phase === "planning") return true;
+    if (busy && jobRunning && display?.phase === 'planning') return true;
     // Team 1 setup after G1 confirm (apply scheme → G2), before relevance form
-    if (busy && jobRunning && step === "g1") return true;
+    if (busy && jobRunning && step === 'g1') return true;
     return false;
   }, [sessionId, gateWaiting, busy, processing, jobRunning, display?.phase, step]);
 
@@ -668,23 +752,23 @@ export default function App() {
   const team1Active = useMemo(() => {
     if (!jobRunning) return false;
     // Not past G2 yet — setup job (step g1) or relevance form still open (step g2, paused)
-    if (step === "g1" || (step === "g2" && gateWaiting)) return false;
+    if (step === 'g1' || (step === 'g2' && gateWaiting)) return false;
     const phase = display?.phase;
     const team = progress?.team;
-    return team === "team1" || phase === "team1";
+    return team === 'team1' || phase === 'team1';
   }, [jobRunning, step, gateWaiting, display?.phase, progress?.team]);
 
   const viewKey = useMemo(() => {
-    if (restoringSession) return "restore";
-    if (step === "g_confirm" || step === "done" || finalState) return "done";
-    if (step === "failed") return "failed";
-    if (phaseLoading) return "loading";
-    if (team1Active) return "searchers";
-    if (jobActive) return "running";
-    if (step === "g1" && gateWaiting) return "g1";
-    if (step === "g2" && relevanceForm && gateWaiting) return "g2";
-    if (step === "g3" && gateWaiting) return "g3";
-    return "main";
+    if (restoringSession) return 'restore';
+    if (step === 'g_confirm' || step === 'done' || finalState) return 'done';
+    if (step === 'failed') return 'failed';
+    if (phaseLoading) return 'loading';
+    if (team1Active) return 'searchers';
+    if (jobActive) return 'running';
+    if (step === 'g1' && gateWaiting) return 'g1';
+    if (step === 'g2' && relevanceForm && gateWaiting) return 'g2';
+    if (step === 'g3' && gateWaiting) return 'g3';
+    return 'main';
   }, [
     restoringSession,
     step,
@@ -698,12 +782,12 @@ export default function App() {
     team1Active,
   ]);
 
-  const brandMode = viewKey === "main" ? "main" : "inner";
+  const brandMode = viewKey === 'main' ? 'main' : 'inner';
 
   const showCancelRun = useMemo(() => {
     if (restoringSession) return false;
     if (tutorialActive) return true;
-    if (step === "done" || step === "g_confirm" || finalState || step === "failed") return false;
+    if (step === 'done' || step === 'g_confirm' || finalState || step === 'failed') return false;
     return Boolean(sessionId || response?.session_id);
   }, [restoringSession, tutorialActive, step, finalState, sessionId, response?.session_id]);
 
@@ -721,8 +805,8 @@ export default function App() {
       exitTutorial();
       return;
     }
-    if (step === "g_confirm" && sessionId) {
-      setError("");
+    if (step === 'g_confirm' && sessionId) {
+      setError('');
       setBusy(true);
       try {
         await resumeConductor(sessionId, { confirmed: false }, { clientCredentialsOnly });
@@ -763,14 +847,12 @@ export default function App() {
 
   function handleTogglePaper(id) {
     setSelectedPaperIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
   }
 
   function handleSelectAllPapers() {
-    setSelectedPaperIds(
-      papersOfferedForG3.map((p) => p.candidate?.candidate_id).filter(Boolean),
-    );
+    setSelectedPaperIds(papersOfferedForG3.map((p) => p.candidate?.candidate_id).filter(Boolean));
   }
 
   function handleSelectNonePapers() {
@@ -779,7 +861,7 @@ export default function App() {
 
   async function handleUploadPaper({ file, title, doi, url }) {
     if (!sessionId) return;
-    setError("");
+    setError('');
     setUploadBusy(true);
     try {
       const data = await uploadUserPaper(sessionId, { file, title, doi, url });
@@ -812,9 +894,7 @@ export default function App() {
     }
 
     if (phaseLoading) {
-      return (
-        <PhaseLoadingPage response={display} {...sessionMeta} />
-      );
+      return <PhaseLoadingPage response={display} {...sessionMeta} />;
     }
 
     if (team1Active) {
@@ -847,14 +927,14 @@ export default function App() {
       );
     }
 
-    if (step === "g1") {
+    if (step === 'g1') {
       return (
         <ConfirmSearchPage
           variants={variants}
           selectedIds={selectedVariantIds}
           onToggleVariant={(id) =>
             setSelectedVariantIds((prev) =>
-              prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+              prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
             )
           }
           onAddVariant={() => {
@@ -920,7 +1000,7 @@ export default function App() {
       );
     }
 
-    if (step === "g2" && relevanceForm) {
+    if (step === 'g2' && relevanceForm) {
       return (
         <ConfirmFormPage
           relevanceForm={relevanceForm}
@@ -955,7 +1035,7 @@ export default function App() {
       );
     }
 
-    if (step === "g3") {
+    if (step === 'g3') {
       return (
         <>
           <SelectPapersPage
@@ -991,7 +1071,7 @@ export default function App() {
       );
     }
 
-    if (step === "g_confirm" || step === "done" || finalState) {
+    if (step === 'g_confirm' || step === 'done' || finalState) {
       return (
         <DonePage
           sessionId={sessionId || display?.session_id}
@@ -1000,7 +1080,7 @@ export default function App() {
           researchReport={display?.research_report}
           resultsReport={display?.results_report}
           tokenUsage={display?.token_usage}
-          memorySavePending={step === "g_confirm"}
+          memorySavePending={step === 'g_confirm'}
           memoryEnabled={readiness?.memory_enabled !== false}
           memorySaved={Boolean(display?.run_summary?.memory_stored)}
           saveBusy={busy}
@@ -1015,13 +1095,9 @@ export default function App() {
       );
     }
 
-    if (step === "failed") {
+    if (step === 'failed') {
       return (
-        <WorkflowFallbackPage
-          title="Run Failed"
-          primaryLabel="Try again >"
-          onPrimary={startOver}
-        >
+        <WorkflowFallbackPage title="Run Failed" primaryLabel="Try again >" onPrimary={startOver}>
           <p className="maya-hint">{display?.error || error}</p>
         </WorkflowFallbackPage>
       );
@@ -1045,9 +1121,9 @@ export default function App() {
         clientCredentialsOnly={clientCredentialsOnly}
         readinessIssues={Boolean(
           readinessError ||
-            (clientCredentialsOnly
-              ? !readiness?.ready || !localCredentials.ready
-              : readiness && !readiness.ready),
+          (clientCredentialsOnly
+            ? !readiness?.ready || !localCredentials.ready
+            : readiness && !readiness.ready)
         )}
       />
     );
@@ -1055,54 +1131,68 @@ export default function App() {
 
   return (
     <BrandTransitionProvider mode={brandMode}>
-      <AppShell
-        isLanding={viewKey === "main"}
-        showCancelRun={showCancelRun}
-        onCancelRun={() => setCancelDialogOpen(true)}
-        onOpenSettings={() => setSettingsOpen(true)}
-        onOpenMcp={() => setMcpSettingsOpen(true)}
-        llmReady={llmReady}
-        databaseReady={databaseReady}
-      >
-        <div className="maya-main-content">
-          {error && step !== "failed" ? <div className="maya-error">{error}</div> : null}
-          <PageTransition pageKey={viewKey}>{renderPage()}</PageTransition>
+      {authChecking ? (
+        <div className="maya-site-gate">
+          <p className="maya-site-gate-copy">Checking access…</p>
         </div>
-        <SettingsDrawer
-          open={settingsOpen}
-          onClose={() => setSettingsOpen(false)}
-          onSaved={refreshAfterSettingsSaved}
-          clientCredentialsOnly={clientCredentialsOnly}
+      ) : siteAuthRequired && !siteAuthenticated ? (
+        <SiteAccessPage
+          onAuthenticated={() => {
+            setSiteAuthenticated(true);
+            setSiteAuthRequired(true);
+            setAuthBootstrapKey((value) => value + 1);
+          }}
         />
-        <McpSettingsDialog
-          open={mcpSettingsOpen}
-          onClose={() => setMcpSettingsOpen(false)}
-          onSaved={refreshAfterSettingsSaved}
-          clientCredentialsOnly={clientCredentialsOnly}
-        />
-        <CancelRunDialog
-          open={cancelDialogOpen}
-          onClose={() => setCancelDialogOpen(false)}
-          onConfirm={handleConfirmCancelRun}
-        />
-        <TutorialOfferDialog
-          open={tutorialOfferOpen}
-          onClose={() => setTutorialOfferOpen(false)}
-          onStartTutorial={startTutorial}
-        />
-        {tutorialActive && tutorialStep ? (
-          <TutorialCoach
-            step={tutorialStep}
-            stepIndex={tutorialStepIndex}
-            stepCount={tutorialStepCount()}
-            onContinue={advanceTutorial}
-            onBack={retreatTutorial}
-            canGoBack={tutorialStepIndex > 0}
-            onExit={exitTutorial}
-            sideMenuOpen={settingsOpen || mcpSettingsOpen}
+      ) : (
+        <AppShell
+          isLanding={viewKey === 'main'}
+          showCancelRun={showCancelRun}
+          onCancelRun={() => setCancelDialogOpen(true)}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenMcp={() => setMcpSettingsOpen(true)}
+          llmReady={llmReady}
+          databaseReady={databaseReady}
+        >
+          <div className="maya-main-content">
+            {error && step !== 'failed' ? <div className="maya-error">{error}</div> : null}
+            <PageTransition pageKey={viewKey}>{renderPage()}</PageTransition>
+          </div>
+          <SettingsDrawer
+            open={settingsOpen}
+            onClose={() => setSettingsOpen(false)}
+            onSaved={refreshAfterSettingsSaved}
+            clientCredentialsOnly={clientCredentialsOnly}
           />
-        ) : null}
-      </AppShell>
+          <McpSettingsDialog
+            open={mcpSettingsOpen}
+            onClose={() => setMcpSettingsOpen(false)}
+            onSaved={refreshAfterSettingsSaved}
+            clientCredentialsOnly={clientCredentialsOnly}
+          />
+          <CancelRunDialog
+            open={cancelDialogOpen}
+            onClose={() => setCancelDialogOpen(false)}
+            onConfirm={handleConfirmCancelRun}
+          />
+          <TutorialOfferDialog
+            open={tutorialOfferOpen}
+            onClose={() => setTutorialOfferOpen(false)}
+            onStartTutorial={startTutorial}
+          />
+          {tutorialActive && tutorialStep ? (
+            <TutorialCoach
+              step={tutorialStep}
+              stepIndex={tutorialStepIndex}
+              stepCount={tutorialStepCount()}
+              onContinue={advanceTutorial}
+              onBack={retreatTutorial}
+              canGoBack={tutorialStepIndex > 0}
+              onExit={exitTutorial}
+              sideMenuOpen={settingsOpen || mcpSettingsOpen}
+            />
+          ) : null}
+        </AppShell>
+      )}
     </BrandTransitionProvider>
   );
 }

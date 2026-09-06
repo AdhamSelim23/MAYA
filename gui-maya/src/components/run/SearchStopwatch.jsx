@@ -1,12 +1,9 @@
-import { useEffect, useState } from "react";
-import { formatElapsedMinutesSeconds } from "../../utils/team2Elapsed.js";
-import {
-  isSearchTimerLive,
-  searchElapsedSeconds,
-} from "../../utils/searchElapsed.js";
+import { useEffect, useState } from 'react';
+import { formatElapsedMinutesSeconds } from '../../utils/team2Elapsed.js';
+import { isSearchTimerLive, searchElapsedSeconds } from '../../utils/searchElapsed.js';
 
 export default function SearchStopwatch({ display, active = true }) {
-  const [tick, setTick] = useState(0);
+  const [, setTick] = useState(0);
 
   const started = display?.search_started_at != null;
   const live = isSearchTimerLive(display);
@@ -25,9 +22,7 @@ export default function SearchStopwatch({ display, active = true }) {
   return (
     <div className="maya-run-stopwatch" aria-live="polite">
       <span className="maya-run-stopwatch-label">Search timer</span>
-      <span className="maya-run-stopwatch-time">
-        {formatElapsedMinutesSeconds(elapsed)}
-      </span>
+      <span className="maya-run-stopwatch-time">{formatElapsedMinutesSeconds(elapsed)}</span>
     </div>
   );
 }

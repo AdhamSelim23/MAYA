@@ -6,14 +6,13 @@ from __future__ import annotations
 
 import time
 from typing import Any
-from urllib.parse import quote, urlencode, urlparse, urlunparse, parse_qs
+from urllib.parse import parse_qs, quote, urlencode, urlparse, urlunparse
 
 import httpx
 
 from maya_papers_mcp.config import get_http_timeout_sec, get_openalex_api_key, get_openalex_mailto
 from maya_papers_mcp.normalize import maya_paper_record, normalize_doi
 from maya_papers_mcp.settings import provider_config
-
 
 OPENALEX_CONTENT_BASE = "https://content.openalex.org"
 
@@ -88,7 +87,7 @@ def search_openalex(query: str, limit: int) -> list[dict[str, Any]]:
             response.raise_for_status()
             payload = response.json()
             break
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             last_exc = exc
             if attempt == 0:
                 time.sleep(1.0)

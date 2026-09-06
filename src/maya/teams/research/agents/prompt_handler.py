@@ -166,9 +166,7 @@ def _validate_handler_payload(
 
     relevance_form: RelevanceForm = {
         "criteria": criteria,
-        "total_score_formula": str(
-            form_raw.get("total_score_formula", "weighted_sum")
-        ).strip()
+        "total_score_formula": str(form_raw.get("total_score_formula", "weighted_sum")).strip()
         or "weighted_sum",
     }
 
@@ -240,9 +238,7 @@ def run_prompt_handler(
         except ValueError as exc:
             msg = str(exc)
             if msg.startswith(("invalid JSON", "no JSON", "model returned empty", "JSON must")):
-                last_error = ValueError(
-                    f"prompt handler returned invalid JSON: {exc}"
-                )
+                last_error = ValueError(f"prompt handler returned invalid JSON: {exc}")
             else:
                 last_error = exc
             if attempt == 0:

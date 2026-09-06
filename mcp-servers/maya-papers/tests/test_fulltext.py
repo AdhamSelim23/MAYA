@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from maya_papers_mcp.fulltext import collect_pdf_url_candidates, fetch_fulltext, resolve_pdf_url
 
 

@@ -5,9 +5,9 @@ SQLite connection helpers for Memory.
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator
 
 from maya.config import get_memory_db_path
 

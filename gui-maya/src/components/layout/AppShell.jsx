@@ -1,5 +1,5 @@
-import Sidebar from "./Sidebar.jsx";
-import { BrandLayer, useBrandTransition } from "./BrandTransition.jsx";
+import Sidebar from './Sidebar.jsx';
+import { BrandLayer, useBrandTransition } from './BrandTransition.jsx';
 
 export default function AppShell({
   children,
@@ -23,10 +23,7 @@ export default function AppShell({
         llmReady={llmReady}
         databaseReady={databaseReady}
       />
-      <main
-        className={`maya-main${isLanding ? " maya-main--landing" : ""}`}
-        ref={containerRef}
-      >
+      <main className={`maya-main${isLanding ? ' maya-main--landing' : ''}`} ref={containerRef}>
         <BrandLayer />
         {children}
       </main>

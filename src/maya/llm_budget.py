@@ -138,7 +138,9 @@ def estimate_message_chars(messages: list[BaseMessage]) -> int:
     return total
 
 
-def truncate_text(text: str, max_len: int, *, marker: str = "\n[truncated for context limit]") -> str:
+def truncate_text(
+    text: str, max_len: int, *, marker: str = "\n[truncated for context limit]"
+) -> str:
     if max_len <= 0:
         return ""
     if len(text) <= max_len:
@@ -175,9 +177,9 @@ def enforce_message_budget(
     max_chars: int | None = None,
 ) -> list[BaseMessage]:
     """
-    Return a copy of ``messages`` whose total content fits ``max_chars``.
+      Return a copy of ``messages`` whose total content fits ``max_chars``.
 
-  Truncates the longest ``HumanMessage`` bodies first.
+    Truncates the longest ``HumanMessage`` bodies first.
     """
 
     cap = max_chars if max_chars is not None else get_llm_enforce_max_chars()

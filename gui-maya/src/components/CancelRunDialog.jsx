@@ -12,8 +12,8 @@ export default function CancelRunDialog({ open, onConfirm, onClose }) {
       >
         <h2 id="maya-cancel-title">Cancel this run?</h2>
         <p id="maya-cancel-desc" className="maya-cancel-dialog-warning">
-          This will stop your current research session and return to the start page.
-          Progress on this run will be lost and cannot be recovered from this screen.
+          This will stop your current research session and return to the start page. Progress on
+          this run will be lost and cannot be recovered from this screen.
         </p>
         <p className="maya-hint">Are you sure you want to continue?</p>
         <div className="maya-dialog-actions">

@@ -1,14 +1,9 @@
-import {
-  createContext,
-  useContext,
-  useLayoutEffect,
-  useRef,
-} from "react";
+import { createContext, useContext, useLayoutEffect, useRef } from 'react';
 
 const BrandContext = createContext(null);
 
 const TRANSITION_MS = 650;
-const EASING = "cubic-bezier(0.4, 0, 0.2, 1)";
+const EASING = 'cubic-bezier(0.4, 0, 0.2, 1)';
 
 export function BrandTransitionProvider({ mode, children }) {
   const mainAnchorRef = useRef(null);
@@ -16,9 +11,7 @@ export function BrandTransitionProvider({ mode, children }) {
   const containerRef = useRef(null);
 
   return (
-    <BrandContext.Provider
-      value={{ mode, mainAnchorRef, headerAnchorRef, containerRef }}
-    >
+    <BrandContext.Provider value={{ mode, mainAnchorRef, headerAnchorRef, containerRef }}>
       {children}
     </BrandContext.Provider>
   );
@@ -27,7 +20,7 @@ export function BrandTransitionProvider({ mode, children }) {
 export function useBrandTransition() {
   const value = useContext(BrandContext);
   if (!value) {
-    throw new Error("useBrandTransition must be used within BrandTransitionProvider");
+    throw new Error('useBrandTransition must be used within BrandTransitionProvider');
   }
   return value;
 }
@@ -45,7 +38,7 @@ export function BrandLayer() {
     let cancelled = false;
 
     function getAnchor() {
-      return mode === "main" ? mainAnchorRef.current : headerAnchorRef.current;
+      return mode === 'main' ? mainAnchorRef.current : headerAnchorRef.current;
     }
 
     function applyPosition(animateFromPrevious) {
@@ -76,23 +69,23 @@ export function BrandLayer() {
         const scaleX = prev.width / Math.max(next.width, 1);
         const scaleY = prev.height / Math.max(next.height, 1);
 
-        layer.style.transition = "none";
+        layer.style.transition = 'none';
         layer.style.transform = `translate(${dx}px, ${dy}px) scale(${scaleX}, ${scaleY})`;
-        layer.style.transformOrigin = "top left";
+        layer.style.transformOrigin = 'top left';
 
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
             if (cancelled) return;
             layer.style.transition = `transform ${TRANSITION_MS}ms ${EASING}`;
-            layer.style.transform = "translate(0, 0) scale(1)";
+            layer.style.transform = 'translate(0, 0) scale(1)';
           });
         });
       } else if (prev && prev.mode === mode) {
         layer.style.transition = `top ${TRANSITION_MS}ms ${EASING}, left ${TRANSITION_MS}ms ${EASING}, width ${TRANSITION_MS}ms ${EASING}, height ${TRANSITION_MS}ms ${EASING}`;
-        layer.style.transform = "translate(0, 0) scale(1)";
+        layer.style.transform = 'translate(0, 0) scale(1)';
       } else {
-        layer.style.transition = "none";
-        layer.style.transform = "translate(0, 0) scale(1)";
+        layer.style.transition = 'none';
+        layer.style.transform = 'translate(0, 0) scale(1)';
       }
 
       prevRectRef.current = next;
@@ -125,11 +118,7 @@ export function BrandLayer() {
   }, [mode, mainAnchorRef, headerAnchorRef, containerRef]);
 
   return (
-    <div
-      ref={layerRef}
-      className={`maya-brand-layer maya-brand-layer--${mode}`}
-      aria-hidden="true"
-    >
+    <div ref={layerRef} className={`maya-brand-layer maya-brand-layer--${mode}`} aria-hidden="true">
       <div className="maya-brand-visual">
         <img
           src="/brand/text_logo_black.png"

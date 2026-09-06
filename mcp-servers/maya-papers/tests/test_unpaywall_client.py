@@ -7,7 +7,6 @@ from pathlib import Path
 
 import httpx
 import pytest
-
 from maya_papers_mcp.unpaywall_client import lookup_doi
 
 FIXTURES = Path(__file__).parent / "fixtures"

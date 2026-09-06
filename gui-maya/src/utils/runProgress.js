@@ -22,7 +22,7 @@ export function getGraderProgress(progress = {}) {
     return {
       done: agentsDone,
       total: agentTotal,
-      hint: `${agentsDone} of ${agentTotal} grader${agentTotal !== 1 ? "s" : ""} finished`,
+      hint: `${agentsDone} of ${agentTotal} grader${agentTotal !== 1 ? 's' : ''} finished`,
       indeterminate: agentsDone === 0 && agentTotal > 0,
     };
   }
@@ -58,7 +58,7 @@ export function getScorerProgress(progress = {}) {
     return {
       done: agentsDone,
       total: agentTotal,
-      hint: `${agentsDone} of ${agentTotal} scorer${agentTotal !== 1 ? "s" : ""} finished`,
+      hint: `${agentsDone} of ${agentTotal} scorer${agentTotal !== 1 ? 's' : ''} finished`,
       indeterminate: agentsDone === 0 && agentTotal > 0,
     };
   }

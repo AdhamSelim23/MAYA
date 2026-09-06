@@ -54,9 +54,7 @@ def normalize_llm_settings(raw: dict[str, Any] | None) -> dict[str, Any]:
     base_url = str(
         raw.get("base_url") if raw.get("base_url") is not None else base["base_url"]
     ).strip()
-    api_key = str(
-        raw.get("api_key") if raw.get("api_key") is not None else base["api_key"]
-    ).strip()
+    api_key = str(raw.get("api_key") if raw.get("api_key") is not None else base["api_key"]).strip()
 
     if not model:
         raise ValueError("model is required")
@@ -94,7 +92,10 @@ def load_llm_settings(*, create_default: bool = True) -> dict[str, Any]:
 
 
 def _preserve_api_key(incoming: dict[str, Any], existing: dict[str, Any]) -> dict[str, Any]:
-    if not str(incoming.get("api_key") or "").strip() and str(existing.get("api_key") or "").strip():
+    if (
+        not str(incoming.get("api_key") or "").strip()
+        and str(existing.get("api_key") or "").strip()
+    ):
         incoming["api_key"] = existing["api_key"]
     incoming.pop("api_key_set", None)
     return incoming

@@ -1,18 +1,18 @@
-import ContinueButton from "../ui/ContinueButton.jsx";
-import { useBrandTransition } from "./BrandTransition.jsx";
+import ContinueButton from '../ui/ContinueButton.jsx';
+import { useBrandTransition } from './BrandTransition.jsx';
 
 export default function SessionMeta({ threadId, model, database, action }) {
   return (
     <div className="maya-page-footer">
       <div className="maya-meta-box">
         <p>
-          Current Thread id: <span className="maya-meta-value">{threadId || "—"}</span>
+          Current Thread id: <span className="maya-meta-value">{threadId || '—'}</span>
         </p>
         <p>
-          Database: <span className="maya-meta-value">{database || "—"}</span>
+          Database: <span className="maya-meta-value">{database || '—'}</span>
         </p>
         <p>
-          Model: <span className="maya-meta-value">{model || "—"}</span>
+          Model: <span className="maya-meta-value">{model || '—'}</span>
         </p>
       </div>
       {action}
@@ -32,7 +32,7 @@ export function ContinueFooter({
   disabled,
   busyLabel,
   onContinue,
-  type = "button",
+  type = 'button',
 }) {
   return (
     <SessionMeta
@@ -41,7 +41,7 @@ export function ContinueFooter({
       database={database}
       action={
         <ContinueButton type={type} disabled={disabled} onClick={onContinue}>
-          {disabled && busyLabel ? busyLabel : "Ready to continue >"}
+          {disabled && busyLabel ? busyLabel : 'Ready to continue >'}
         </ContinueButton>
       }
     />

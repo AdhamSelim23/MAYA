@@ -11,9 +11,9 @@ import os
 import tempfile
 import threading
 import time
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator
 
 from maya_papers_mcp.config import (
     get_arxiv_min_interval_sec,
@@ -33,9 +33,7 @@ class ArxivRateLimiter:
 
     def __init__(self, min_interval_sec: float | None = None) -> None:
         self._min_interval = (
-            min_interval_sec
-            if min_interval_sec is not None
-            else get_arxiv_min_interval_sec()
+            min_interval_sec if min_interval_sec is not None else get_arxiv_min_interval_sec()
         )
         self._lock = threading.Lock()
         self._next_allowed = 0.0  # wall clock
@@ -231,7 +229,7 @@ def semantic_scholar_rate_slot() -> Iterator[None]:
     interval = get_semantic_scholar_min_interval_sec()
     handle = _acquire_file_lock_for(_S2_LOCK_PATH)
     if handle is None:
-        _S2_LIMITER._min_interval = get_semantic_scholar_min_interval_sec()  # noqa: SLF001
+        _S2_LIMITER._min_interval = get_semantic_scholar_min_interval_sec()
         with _S2_LIMITER.hold_slot():
             yield
         return

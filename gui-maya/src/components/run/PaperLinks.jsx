@@ -1,6 +1,6 @@
-import { doiUrl, formatDoi, resolveSourceLink } from "../../utils/paperLinks.js";
+import { doiUrl, formatDoi, resolveSourceLink } from '../../utils/paperLinks.js';
 
-export default function PaperLinks({ candidate, className = "", activeSource }) {
+export default function PaperLinks({ candidate, className = '', activeSource }) {
   if (!candidate) return null;
 
   const sourceLink = resolveSourceLink(candidate, activeSource);
@@ -13,7 +13,7 @@ export default function PaperLinks({ candidate, className = "", activeSource }) 
     <div className={`maya-paper-links ${className}`.trim()}>
       {doi ? (
         <span className="maya-paper-doi">
-          DOI:{" "}
+          DOI:{' '}
           {doiHref ? (
             <a href={doiHref} target="_blank" rel="noreferrer">
               {doi}

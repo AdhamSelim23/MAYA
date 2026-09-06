@@ -25,9 +25,7 @@ ConductorPhase = Literal[
 ]
 
 MacroPlanTeam = Literal["team1", "team2", "memory", "conductor"]
-MacroPlanStepStatus = Literal[
-    "pending", "running", "completed", "skipped", "failed"
-]
+MacroPlanStepStatus = Literal["pending", "running", "completed", "skipped", "failed"]
 
 InterruptKind = Literal["g1", "g2", "g3", "g_confirm"]
 

@@ -6,11 +6,10 @@ from __future__ import annotations
 
 import uuid
 
+from maya.conductor.schemas.types import MacroPlan, MacroPlanStep
 from maya.memory.schemas.types import MemoryContext
 from maya.teams.research.schemas.types import ResearchReport
 from maya.teams.results.validation import should_skip_team2_setup
-
-from maya.conductor.schemas.types import MacroPlan, MacroPlanStep
 
 
 def _step(

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from maya_papers_mcp.semantic_scholar_client import fetch_paper_references
 
 

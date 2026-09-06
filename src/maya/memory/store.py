@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from maya.memory.compact import (
@@ -64,9 +64,7 @@ def store_memory(record: MemoryRecord) -> StoreMemoryResult:
     _validate_record(record)
 
     record_id = (record.get("record_id") or "").strip() or uuid.uuid4().hex
-    stored_at = (record.get("stored_at") or "").strip() or datetime.now(
-        timezone.utc
-    ).isoformat()
+    stored_at = (record.get("stored_at") or "").strip() or datetime.now(UTC).isoformat()
     storage_mode: StorageMode = record.get("storage_mode") or "compact"
 
     research_json, results_json = _prepare_payloads(record, storage_mode)
@@ -76,9 +74,7 @@ def store_memory(record: MemoryRecord) -> StoreMemoryResult:
         results_report=results_json,
     )
 
-    research_text = (
-        json.dumps(research_json, ensure_ascii=False) if research_json else None
-    )
+    research_text = json.dumps(research_json, ensure_ascii=False) if research_json else None
     results_text = json.dumps(results_json, ensure_ascii=False) if results_json else None
 
     with memory_connection() as conn:

@@ -1,4 +1,4 @@
-import PhaseBadge from "../ui/PhaseBadge.jsx";
+import PhaseBadge from '../ui/PhaseBadge.jsx';
 
 export default function ContentPanel({ title, badge, headerAside, children }) {
   return (
@@ -6,9 +6,7 @@ export default function ContentPanel({ title, badge, headerAside, children }) {
       <header className="maya-panel-header">
         <div className="maya-panel-header-row">
           <h1>{title}</h1>
-          {headerAside ? (
-            <div className="maya-panel-header-aside">{headerAside}</div>
-          ) : null}
+          {headerAside ? <div className="maya-panel-header-aside">{headerAside}</div> : null}
         </div>
         {badge ? <PhaseBadge>{badge}</PhaseBadge> : null}
       </header>

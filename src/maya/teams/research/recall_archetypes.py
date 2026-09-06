@@ -148,9 +148,7 @@ def _topic_terms(user_prompt: str, tags: list[Tag]) -> tuple[str, str]:
     prompt_kws = extract_search_keywords(user_prompt, max_terms=4)
     primary = phrases[0] if phrases else (prompt_kws[0] if prompt_kws else "literature")
     secondary = (
-        phrases[1]
-        if len(phrases) > 1
-        else (prompt_kws[1] if len(prompt_kws) > 1 else "research")
+        phrases[1] if len(phrases) > 1 else (prompt_kws[1] if len(prompt_kws) > 1 else "research")
     )
     return primary, secondary
 
@@ -211,9 +209,7 @@ def infer_recall_archetypes(
     cap = max_archetypes if max_archetypes is not None else get_recall_search_task_count()
     if cap < 1:
         return []
-    if not should_enable_recall_archetypes(
-        user_prompt, tags, rq_type=rq_type, rq_facets=rq_facets
-    ):
+    if not should_enable_recall_archetypes(user_prompt, tags, rq_type=rq_type, rq_facets=rq_facets):
         return []
 
     primary, secondary = _topic_terms(user_prompt, tags)
@@ -238,9 +234,7 @@ def infer_recall_archetypes(
         {
             "id": "bibliometric",
             "label": "Bibliometric recall",
-            "goal": (
-                f"Recall bibliometric and mapping studies for {primary} / {secondary}."
-            ),
+            "goal": (f"Recall bibliometric and mapping studies for {primary} / {secondary}."),
             "search_terms": ["bibliometric", primary, secondary],
         }
     )
@@ -293,9 +287,7 @@ def infer_recall_archetypes(
             {
                 "id": "rq_scope",
                 "label": "RQ scope recall",
-                "goal": (
-                    f"Broad recall aligned to the research question: {rq_snippet}."
-                ),
+                "goal": (f"Broad recall aligned to the research question: {rq_snippet}."),
                 "search_terms": extract_search_keywords(user_prompt, max_terms=4),
             }
         )
@@ -342,7 +334,7 @@ def plan_recall_archetype_tasks(
     tag_ids = [t["id"] for t in tags[:4]]
     tasks: list[SearchTask] = []
 
-    for index, spec in enumerate(specs):
+    for _index, spec in enumerate(specs):
         terms = [str(t).strip() for t in (spec.get("search_terms") or []) if str(t).strip()]
         query = _normalize_query_from_terms(terms, user_prompt="")
         arxiv_sq = build_arxiv_search_query_for_task(

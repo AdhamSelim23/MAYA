@@ -24,7 +24,6 @@ from maya.llm_usage import (
     state_update_from_events,
 )
 
-
 # Reasoning wrappers from some OpenAI-compatible gateways (e.g. UTM grading LLM).
 _THINKING_BLOCK_RE = re.compile(
     r"<think>[\s\S]*?</think>"
@@ -191,9 +190,7 @@ def invoke_json_with_retry(
                 working_messages = list(working_messages)
                 working_messages.append(reply)
                 working_messages.append(
-                    HumanMessage(
-                        content=f"Invalid JSON: {exc}. Reply with corrected JSON only."
-                    )
+                    HumanMessage(content=f"Invalid JSON: {exc}. Reply with corrected JSON only.")
                 )
                 base_messages = working_messages
             continue

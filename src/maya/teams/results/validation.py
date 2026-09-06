@@ -31,9 +31,7 @@ _VALID_RESEARCH_STATUSES: frozenset[ResearchReportStatus] = frozenset(
 _VALID_RESULTS_STATUSES: frozenset[ResultsReportStatus] = frozenset(
     {"ok", "partial", "no_papers", "skipped"}
 )
-_VALID_ANALYSIS_STATUSES: frozenset[PaperAnalysisStatus] = frozenset(
-    {"ok", "partial", "failed"}
-)
+_VALID_ANALYSIS_STATUSES: frozenset[PaperAnalysisStatus] = frozenset({"ok", "partial", "failed"})
 
 
 def should_skip_team2_setup(report: ResearchReport) -> bool:
@@ -118,10 +116,7 @@ def build_papers_offered(
             entry_to_scored_paper,
         )
 
-        papers = [
-            entry_to_scored_paper(entry)
-            for entry in (report.get("retrieved_papers") or [])
-        ]
+        papers = [entry_to_scored_paper(entry) for entry in (report.get("retrieved_papers") or [])]
     ranked = sort_papers_by_relevance(papers)
     if cap is None:
         return ranked
@@ -175,9 +170,7 @@ def validate_g3_resume(
     if cap is not None and cap < 1:
         cap = None
     if cap is not None and len(selected_ids) > cap:
-        raise ValueError(
-            f"at most {cap} papers may be selected at G3 (MAYA_MAX_PAPERS_TO_ANALYZE)"
-        )
+        raise ValueError(f"at most {cap} papers may be selected at G3 (MAYA_MAX_PAPERS_TO_ANALYZE)")
 
     upload_papers = payload.get("upload_scored_papers") or []
     upload_ids = {
@@ -223,15 +216,13 @@ def apply_g3_resume_fields(
         if p.get("candidate", {}).get("candidate_id")
     }
     all_papers = all_papers + [
-        p for cid, p in upload_by_id.items() if cid not in {x["candidate"]["candidate_id"] for x in all_papers}
+        p
+        for cid, p in upload_by_id.items()
+        if cid not in {x["candidate"]["candidate_id"] for x in all_papers}
     ]
-    selected = derive_selected_papers(
-        all_papers, list(payload["selected_candidate_ids"])
-    )
+    selected = derive_selected_papers(all_papers, list(payload["selected_candidate_ids"]))
     if len(selected) != len(payload["selected_candidate_ids"]):
-        raise ValueError(
-            "one or more selected papers were not found in research_report or uploads"
-        )
+        raise ValueError("one or more selected papers were not found in research_report or uploads")
 
     out: dict[str, object] = {
         "selected_candidate_ids": list(payload["selected_candidate_ids"]),
@@ -279,9 +270,7 @@ def validate_results_report(report: ResultsReport) -> None:
 
     status = report.get("status")
     if status not in _VALID_RESULTS_STATUSES:
-        raise ValueError(
-            f"ResultsReport.status must be one of {sorted(_VALID_RESULTS_STATUSES)}"
-        )
+        raise ValueError(f"ResultsReport.status must be one of {sorted(_VALID_RESULTS_STATUSES)}")
 
     if not (report.get("user_prompt") or "").strip():
         raise ValueError("ResultsReport must include user_prompt")
@@ -307,9 +296,7 @@ def compute_results_report_status(
     """
 
     ok_count = sum(1 for a in paper_analyses if a.get("analysis_status") == "ok")
-    partial_count = sum(
-        1 for a in paper_analyses if a.get("analysis_status") == "partial"
-    )
+    partial_count = sum(1 for a in paper_analyses if a.get("analysis_status") == "partial")
     usable = ok_count + partial_count
 
     if usable < 1:

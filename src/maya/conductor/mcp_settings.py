@@ -282,6 +282,58 @@ def ensure_semantic_scholar_from_env(
     return doc
 
 
+def mcp_settings_env_overlay(
+    settings: dict[str, Any] | None = None,
+    *,
+    settings_file: Path | None = None,
+) -> dict[str, str]:
+    """
+    Build env vars for an MCP subprocess from settings (does not mutate os.environ).
+    """
+
+    doc = normalize_settings(settings or load_mcp_settings(create_default=False))
+    active = active_source_from_settings(doc)
+    out: dict[str, str] = {
+        "MAYA_PAPERS_SETTINGS_PATH": str(settings_file or settings_path()),
+        "MAYA_PAPERS_SEARCH_SOURCES": active,
+    }
+
+    arxiv = doc["providers"].get("arxiv") or {}
+    if arxiv.get("api_url"):
+        out["ARXIV_API_URL"] = str(arxiv["api_url"])
+
+    s2 = doc["providers"].get("semantic_scholar") or {}
+    if s2.get("api_url"):
+        out["SEMANTIC_SCHOLAR_API_URL"] = str(s2["api_url"])
+    key = str(s2.get("api_key") or "").strip() or _semantic_scholar_key_from_env()
+    if key:
+        out["SEMANTIC_SCHOLAR_API_KEY"] = key
+        out.setdefault("SEMANTIC_SCHOLAR_MIN_INTERVAL_SEC", "1.0")
+
+    from maya.config import researcher_fulltext_unlimited
+
+    if researcher_fulltext_unlimited():
+        out.setdefault("MAYA_RESEARCHER_FULLTEXT_UNLIMITED", "1")
+        out.setdefault("MAYA_FULLTEXT_BODY_MAX_CHARS", "0")
+    else:
+        out.setdefault("MAYA_FULLTEXT_BODY_MAX_CHARS", "120000")
+
+    openalex = doc["providers"].get("openalex") or {}
+    if openalex.get("api_url"):
+        out["OPENALEX_API_URL"] = str(openalex["api_url"])
+    mailto = str(openalex.get("mailto") or "").strip()
+    if mailto:
+        out["OPENALEX_MAILTO"] = mailto
+    oa_key = str(openalex.get("api_key") or "").strip()
+    if oa_key and is_valid_openalex_api_key(oa_key):
+        out["OPENALEX_API_KEY"] = oa_key
+
+    email = str(doc.get("unpaywall_email") or "").strip()
+    if email and email.lower() not in ("none", "null"):
+        out["UNPAYWALL_EMAIL"] = email
+    return out
+
+
 def apply_mcp_settings_to_env(
     settings: dict[str, Any] | None = None,
     *,
@@ -289,52 +341,23 @@ def apply_mcp_settings_to_env(
 ) -> None:
     """Push enabled providers into process env for the MCP subprocess."""
 
+    overlay = mcp_settings_env_overlay(settings, settings_file=settings_file)
+    for key, value in overlay.items():
+        os.environ[key] = value
+
+    # Clear secrets that were removed from the active settings.
     doc = normalize_settings(settings or load_mcp_settings(create_default=False))
-    active = active_source_from_settings(doc)
-    os.environ["MAYA_PAPERS_SETTINGS_PATH"] = str(settings_file or settings_path())
-    os.environ["MAYA_PAPERS_SEARCH_SOURCES"] = active
-
-    arxiv = doc["providers"].get("arxiv") or {}
-    if arxiv.get("api_url"):
-        os.environ["ARXIV_API_URL"] = str(arxiv["api_url"])
-
     s2 = doc["providers"].get("semantic_scholar") or {}
-    if s2.get("api_url"):
-        os.environ["SEMANTIC_SCHOLAR_API_URL"] = str(s2["api_url"])
     key = str(s2.get("api_key") or "").strip() or _semantic_scholar_key_from_env()
-    if key:
-        os.environ["SEMANTIC_SCHOLAR_API_KEY"] = key
-        os.environ.setdefault("SEMANTIC_SCHOLAR_MIN_INTERVAL_SEC", "1.0")
-    elif "SEMANTIC_SCHOLAR_API_KEY" in os.environ:
+    if not key and "SEMANTIC_SCHOLAR_API_KEY" in os.environ:
         del os.environ["SEMANTIC_SCHOLAR_API_KEY"]
-
-    from maya.config import researcher_fulltext_unlimited
-
-    if researcher_fulltext_unlimited():
-        os.environ.setdefault("MAYA_RESEARCHER_FULLTEXT_UNLIMITED", "1")
-        os.environ.setdefault("MAYA_FULLTEXT_BODY_MAX_CHARS", "0")
-    else:
-        os.environ.setdefault("MAYA_FULLTEXT_BODY_MAX_CHARS", "120000")
-
     openalex = doc["providers"].get("openalex") or {}
-    if openalex.get("api_url"):
-        os.environ["OPENALEX_API_URL"] = str(openalex["api_url"])
     mailto = str(openalex.get("mailto") or "").strip()
-    if mailto:
-        os.environ["OPENALEX_MAILTO"] = mailto
-    elif "OPENALEX_MAILTO" in os.environ:
+    if not mailto and "OPENALEX_MAILTO" in os.environ:
         del os.environ["OPENALEX_MAILTO"]
     oa_key = str(openalex.get("api_key") or "").strip()
-    if oa_key and is_valid_openalex_api_key(oa_key):
-        os.environ["OPENALEX_API_KEY"] = oa_key
-    elif "OPENALEX_API_KEY" in os.environ:
+    if not (oa_key and is_valid_openalex_api_key(oa_key)) and "OPENALEX_API_KEY" in os.environ:
         del os.environ["OPENALEX_API_KEY"]
-
-    email = str(doc.get("unpaywall_email") or "").strip()
-    if email and email.lower() not in ("none", "null"):
-        os.environ["UNPAYWALL_EMAIL"] = email
-    # If the saved settings have no email, keep whatever ``.env`` / the process
-    # environment already provided — do NOT delete it.
 
 
 def get_unpaywall_email() -> str:

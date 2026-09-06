@@ -8,9 +8,10 @@ import importlib.util
 import json
 import os
 import tempfile
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 from maya.conductor.mcp_providers import provider_by_id
 from maya.conductor.mcp_settings import (
@@ -140,15 +141,14 @@ def probe_mcp_settings(settings: dict[str, Any]) -> dict[str, Any]:
             "provider": provider_id,
             "papers_found": 0,
             "message": (
-                "maya-papers MCP is not installed "
-                "(run: pip install -e ./mcp-servers/maya-papers)"
+                "maya-papers MCP is not installed (run: pip install -e ./mcp-servers/maya-papers)"
             ),
         }
 
     try:
         with _fast_probe_env(), temporary_mcp_settings_env(settings):
             results = _run_probe_search(provider_id)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         if _is_rate_limit_error(exc):
             return {
                 "ok": True,

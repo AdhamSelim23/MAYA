@@ -11,7 +11,7 @@ from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from maya.config import get_max_results_per_task, get_max_search_tasks
+from maya.config import get_max_results_per_task, get_max_search_tasks, get_mcp_tool_search
 from maya.llm_budget import json_dumps_compact
 from maya.llm_usage import TokenUsageEvent
 from maya.teams.research.agents._llm_json import (
@@ -20,7 +20,6 @@ from maya.teams.research.agents._llm_json import (
 )
 from maya.teams.research.arxiv_query import build_arxiv_search_query_for_task
 from maya.teams.research.mcp.search import build_mcp_args_for_search
-from maya.config import get_mcp_tool_search
 from maya.teams.research.planning import (
     _build_search_goal,
     _merge_tag_lists,
@@ -273,7 +272,7 @@ def plan_search_tasks_auto(
 
     if use_llm and get_rm_llm_search_plan_enabled():
         try:
-            tasks, count, events = plan_search_tasks_llm(
+            tasks, _count, events = plan_search_tasks_llm(
                 selected_variants,
                 tags,
                 user_prompt,

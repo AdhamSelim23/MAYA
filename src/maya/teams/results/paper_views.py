@@ -156,11 +156,7 @@ def build_paper_views(
     Order follows ``rank_order`` when provided, otherwise Team 1 relevance score.
     """
 
-    usable = [
-        a
-        for a in analyses
-        if a.get("analysis_status") in ("ok", "partial", "failed")
-    ]
+    usable = [a for a in analyses if a.get("analysis_status") in ("ok", "partial", "failed")]
     rank_index = {cid: i for i, cid in enumerate(rank_order or [])}
 
     def sort_key(analysis: PaperAnalysis) -> tuple[int, float, str]:

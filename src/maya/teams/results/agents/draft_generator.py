@@ -5,7 +5,6 @@ Draft generator — synthesize ``ResultsReport`` from paper analyses.
 from __future__ import annotations
 
 import json
-from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
@@ -15,6 +14,8 @@ from maya.teams.results.agents._llm_json import (
     make_chat_model,
     usage_patch,
 )
+from maya.teams.results.fulltext_access import access_from_analysis, no_highlights_reason
+from maya.teams.results.paper_views import build_paper_views
 from maya.teams.results.schemas.types import (
     FailedAnalysisTask,
     PaperAnalysis,
@@ -24,8 +25,6 @@ from maya.teams.results.schemas.types import (
     ResultsReportStats,
     Team2State,
 )
-from maya.teams.results.fulltext_access import access_from_analysis, no_highlights_reason
-from maya.teams.results.paper_views import build_paper_views
 from maya.teams.results.validation import compute_results_report_status
 
 DRAFT_SYSTEM = SystemMessage(
@@ -135,9 +134,7 @@ def _fallback_ranked_entries(analyses: list[PaperAnalysis]) -> list[RankedPaperE
     """Rank by Team 1 score when LLM output is unusable."""
 
     usable = [
-        a
-        for a in _dedupe_analyses(analyses)
-        if a.get("analysis_status") in ("ok", "partial")
+        a for a in _dedupe_analyses(analyses) if a.get("analysis_status") in ("ok", "partial")
     ]
     usable.sort(
         key=lambda a: (
@@ -245,9 +242,7 @@ def _build_stats(
         "papers_offered": offered,
         "papers_selected": selected,
         "analysis_tasks_planned": tasks_planned,
-        "analysis_tasks_failed": len(
-            {f["task_id"] for f in failed_tasks if f.get("task_id")}
-        ),
+        "analysis_tasks_failed": len({f["task_id"] for f in failed_tasks if f.get("task_id")}),
         "papers_analyzed_ok": ok,
         "papers_analyzed_partial": partial,
         "papers_analyzed_failed": failed,
@@ -281,9 +276,7 @@ def generate_draft_content(
             llm,
             [
                 DRAFT_SYSTEM,
-                HumanMessage(
-                    content=_draft_payload(analyses, research_report, failed_tasks)
-                ),
+                HumanMessage(content=_draft_payload(analyses, research_report, failed_tasks)),
             ],
             agent_id="draft_generator",
             team="team2",

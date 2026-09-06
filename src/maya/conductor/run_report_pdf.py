@@ -5,7 +5,7 @@ Build a PDF report for a completed Conductor run (summary, papers, highlights, d
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from maya.conductor.schemas.types import ConductorState
@@ -151,9 +151,7 @@ class _PdfWriter:
             self._ensure_space(row_h + 2)
             x0 = self._margin
             y0 = self._y
-            row_rect = self._fitz.Rect(
-                x0, y0, x0 + self._width, y0 + row_h
-            )
+            row_rect = self._fitz.Rect(x0, y0, x0 + self._width, y0 + row_h)
             if fill:
                 self.page.draw_rect(row_rect, color=fill, fill=fill)
             self.page.draw_rect(row_rect, color=(0.35, 0.35, 0.35), width=0.4)
@@ -193,7 +191,7 @@ class _PdfWriter:
 
 
 def _highlight_absence_reason(paper: dict[str, Any]) -> str | None:
-    if (paper.get("highlights") or []):
+    if paper.get("highlights") or []:
         return None
     if paper.get("no_highlights_reason"):
         return str(paper["no_highlights_reason"])
@@ -233,7 +231,7 @@ def build_run_report_pdf(state: ConductorState | dict[str, Any]) -> bytes:
     research = state.get("research_report") or {}
     results = state.get("results_report") or {}
 
-    generated = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    generated = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
 
     writer.heading("MAYA Research Run Report")
     writer.paragraph(f"Generated: {generated}")
@@ -250,9 +248,7 @@ def build_run_report_pdf(state: ConductorState | dict[str, Any]) -> bytes:
     writer.blank(6)
     writer.heading("Summary", size=14)
     if run_summary:
-        writer.paragraph(
-            f"Memory saved: {'Yes' if run_summary.get('memory_stored') else 'No'}"
-        )
+        writer.paragraph(f"Memory saved: {'Yes' if run_summary.get('memory_stored') else 'No'}")
         writer.paragraph(
             "Research status: "
             f"{run_summary.get('research_status', '—')} · "
@@ -274,9 +270,7 @@ def build_run_report_pdf(state: ConductorState | dict[str, Any]) -> bytes:
 
     if research:
         kept = len(research.get("papers") or [])
-        writer.paragraph(
-            f"Research team kept {kept} paper(s) after search and scoring."
-        )
+        writer.paragraph(f"Research team kept {kept} paper(s) after search and scoring.")
 
     # --- Papers found ---
     ranked = list(results.get("ranked_papers") or [])
@@ -340,9 +334,7 @@ def build_run_report_pdf(state: ConductorState | dict[str, Any]) -> bytes:
                         for line in _wrap_line(f'"{quote}"', width=88):
                             writer.paragraph(line, indent=12)
                     if hl.get("what_it_is"):
-                        writer.paragraph(
-                            f"What it is: {_safe_text(hl['what_it_is'])}", indent=12
-                        )
+                        writer.paragraph(f"What it is: {_safe_text(hl['what_it_is'])}", indent=12)
                     if hl.get("why_relevant"):
                         writer.paragraph(
                             f"Why relevant: {_safe_text(hl['why_relevant'])}", indent=12

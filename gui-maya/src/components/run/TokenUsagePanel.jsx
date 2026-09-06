@@ -5,19 +5,15 @@ function formatNum(n) {
 
 export default function TokenUsagePanel({ tokenUsage }) {
   if (!tokenUsage) {
-    return (
-      <p className="maya-hint">
-        Token usage will appear after agents call the LLM.
-      </p>
-    );
+    return <p className="maya-hint">Token usage will appear after agents call the LLM.</p>;
   }
 
   const agents = tokenUsage.by_agent || [];
   if (agents.length === 0 && !tokenUsage.total_tokens) {
     return (
       <p className="maya-hint">
-        No token data yet. Your model endpoint must return usage in the response
-        (OpenAI-compatible <code>usage</code> or LangChain <code>usage_metadata</code>).
+        No token data yet. Your model endpoint must return usage in the response (OpenAI-compatible{' '}
+        <code>usage</code> or LangChain <code>usage_metadata</code>).
       </p>
     );
   }
@@ -41,7 +37,7 @@ export default function TokenUsagePanel({ tokenUsage }) {
           {agents.map((row) => (
             <tr key={`${row.team}-${row.agent_id}`}>
               <td>{row.agent_id}</td>
-              <td>{row.team === "team2" ? "Team 2" : "Team 1"}</td>
+              <td>{row.team === 'team2' ? 'Team 2' : 'Team 1'}</td>
               <td className="num">{formatNum(row.calls)}</td>
               <td className="num">{formatNum(row.input_tokens)}</td>
               <td className="num">{formatNum(row.output_tokens)}</td>
@@ -65,8 +61,8 @@ export default function TokenUsagePanel({ tokenUsage }) {
       </table>
       {estimatedCalls > 0 ? (
         <p className="maya-hint">
-          {formatNum(estimatedCalls)} call(s) used estimated tokens (~4 chars/token)
-          because the gateway did not return usage metadata.
+          {formatNum(estimatedCalls)} call(s) used estimated tokens (~4 chars/token) because the
+          gateway did not return usage metadata.
         </p>
       ) : null}
     </div>

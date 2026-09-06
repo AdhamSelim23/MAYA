@@ -5,7 +5,8 @@ Fetch full paper text via MCP ``get_paper_fulltext``.
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Awaitable, Callable
+from collections.abc import Awaitable, Callable
+from typing import Any
 
 from typing_extensions import TypedDict
 
@@ -86,7 +87,7 @@ async def fetch_paper_fulltext(
 
     try:
         raw = await caller(name, arguments)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         return {
             "document": None,
             "error": str(exc),

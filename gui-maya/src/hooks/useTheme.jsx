@@ -1,22 +1,22 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from 'react';
 
-const STORAGE_KEY = "maya-ui-theme";
+const STORAGE_KEY = 'maya-ui-theme';
 
 const ThemeContext = createContext(null);
 
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(() => {
-    if (typeof window === "undefined") return "light";
-    return localStorage.getItem(STORAGE_KEY) || "light";
+    if (typeof window === 'undefined') return 'light';
+    return localStorage.getItem(STORAGE_KEY) || 'light';
   });
 
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
+    document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem(STORAGE_KEY, theme);
   }, [theme]);
 
   function toggleTheme() {
-    setTheme((current) => (current === "dark" ? "light" : "dark"));
+    setTheme((current) => (current === 'dark' ? 'light' : 'dark'));
   }
 
   return (
@@ -29,7 +29,7 @@ export function ThemeProvider({ children }) {
 export function useTheme() {
   const value = useContext(ThemeContext);
   if (!value) {
-    throw new Error("useTheme must be used within ThemeProvider");
+    throw new Error('useTheme must be used within ThemeProvider');
   }
   return value;
 }

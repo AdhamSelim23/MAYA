@@ -5,8 +5,9 @@ Test LLM settings with a live chat request before persisting them.
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any, Iterator
+from typing import Any
 
 from langchain_core.messages import HumanMessage
 
@@ -87,7 +88,7 @@ def probe_llm_settings(settings: dict[str, Any]) -> dict[str, Any]:
         with temporary_llm_settings_env(settings):
             llm = _make_probe_chat_model()
             reply = llm.invoke([HumanMessage(content=_PROBE_MESSAGE)])
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         return {
             "ok": False,
             "model": model,

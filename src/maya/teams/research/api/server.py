@@ -64,7 +64,7 @@ def api_start(body: StartRequest) -> dict[str, Any]:
         return sessions.start_research(body.user_prompt)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
@@ -74,7 +74,7 @@ def api_g1(session_id: str, body: G1Request) -> dict[str, Any]:
         return sessions.submit_g1(session_id, body.model_dump())
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
@@ -84,7 +84,7 @@ def api_g2(session_id: str, body: G2Request) -> dict[str, Any]:
         return sessions.submit_g2(session_id, body.model_dump())
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 

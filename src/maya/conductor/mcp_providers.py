@@ -130,7 +130,5 @@ def default_mcp_settings() -> dict[str, Any]:
     return {
         "version": 1,
         "unpaywall_email": (os.environ.get("UNPAYWALL_EMAIL") or "").strip(),
-        "providers": {
-            spec["id"]: default_provider_config(spec) for spec in MCP_DATABASE_PROVIDERS
-        },
+        "providers": {spec["id"]: default_provider_config(spec) for spec in MCP_DATABASE_PROVIDERS},
     }

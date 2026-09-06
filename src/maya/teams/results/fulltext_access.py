@@ -77,8 +77,7 @@ def no_highlights_reason(analysis: dict) -> str | None:
 
     if access == "pdf_download_failed":
         return (
-            detail
-            or "PDF could not be downloaded; analysis used only the abstract when available."
+            detail or "PDF could not be downloaded; analysis used only the abstract when available."
         )
 
     if access == "text_extraction_failed":

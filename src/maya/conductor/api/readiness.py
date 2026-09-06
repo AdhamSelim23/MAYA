@@ -4,13 +4,13 @@ Pre-flight checks for Conductor + GUI (LLM, MCP, optional maya-papers package).
 
 from __future__ import annotations
 
-from typing import Any
-
 import importlib.util
 import os
 import shutil
+from typing import Any
 
 from maya import config
+from maya.conductor.api.site_auth import site_auth_required
 from maya.conductor.mcp_settings import get_unpaywall_email
 
 
@@ -58,9 +58,7 @@ def get_readiness() -> dict:
     )
     if not client_only:
         if not llm_base_url and not llm_key_set:
-            issues.append(
-                "OpenAI API key is not set — add yours in Settings → Language model"
-            )
+            issues.append("OpenAI API key is not set — add yours in Settings → Language model")
         model_ready = bool(model) and (llm_base_url != "" or llm_key_set)
     else:
         model_ready = False
@@ -92,9 +90,7 @@ def get_readiness() -> dict:
         checks_note = "maya-papers (arXiv search + Unpaywall full text)"
     else:
         checks_note = "custom MCP server"
-        warnings.append(
-            "MAYA_MCP_COMMAND is not maya-papers; ensure tools match tools_schema.md"
-        )
+        warnings.append("MAYA_MCP_COMMAND is not maya-papers; ensure tools match tools_schema.md")
 
     from pathlib import Path
 
@@ -111,6 +107,7 @@ def get_readiness() -> dict:
         "alpha_build": not config.is_memory_enabled(),
         "client_credentials_only": client_only,
         "team2_enabled": config.is_team2_enabled(),
+        "site_auth_required": site_auth_required(),
         "max_papers_selection": config.get_g3_max_paper_selection(),
         "alpha_sequential_fulltext": config.alpha_sequential_fulltext(),
         "issues": issues,
@@ -135,7 +132,7 @@ def _llm_settings_summary() -> dict[str, Any]:
         from maya.conductor.llm_settings import settings_for_api
 
         return settings_for_api()
-    except Exception:  # noqa: BLE001
+    except Exception:
         return {"model": config.get_openai_model_name()}
 
 
@@ -144,5 +141,5 @@ def _mcp_settings_summary() -> dict[str, Any]:
         from maya.conductor.mcp_settings import settings_for_api
 
         return settings_for_api()
-    except Exception:  # noqa: BLE001
+    except Exception:
         return {"enabled_sources": ["arxiv"]}

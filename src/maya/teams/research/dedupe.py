@@ -135,9 +135,7 @@ def merge_candidates(
         if norm and _title_merge_eligible(title) and norm in title_index:
             pos = title_index[norm]
             existing_cand = merged[pos]
-            if _years_compatible(
-                _candidate_year(existing_cand), _candidate_year(candidate)
-            ):
+            if _years_compatible(_candidate_year(existing_cand), _candidate_year(candidate)):
                 merged[pos] = _prefer_published(existing_cand, candidate)
                 continue
         if norm:

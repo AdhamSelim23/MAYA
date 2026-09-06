@@ -149,9 +149,7 @@ def all_selectable_papers(report: dict) -> list[ScoredPaper]:
     """
 
     papers = list(report.get("papers") or [])
-    by_id: dict[str, ScoredPaper] = {
-        p["candidate"]["candidate_id"]: p for p in papers
-    }
+    by_id: dict[str, ScoredPaper] = {p["candidate"]["candidate_id"]: p for p in papers}
     for entry in report.get("retrieved_papers") or []:
         cand = entry.get("candidate") or {}
         cid = cand.get("candidate_id")
@@ -181,11 +179,7 @@ def papers_for_handoff(
         else get_min_relevance_score_for_handoff()
     )
     if scored:
-        above = [
-            p
-            for p in scored
-            if float(p.get("relevance_score", 0.0)) >= threshold
-        ]
+        above = [p for p in scored if float(p.get("relevance_score", 0.0)) >= threshold]
         if above:
             return above
         return []

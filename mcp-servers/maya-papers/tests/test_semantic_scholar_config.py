@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from maya_papers_mcp import config as cfg
 
 

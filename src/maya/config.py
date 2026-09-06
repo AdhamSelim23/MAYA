@@ -42,6 +42,18 @@ Conductor memory (SQLite):
   MAYA_MEMORY_ENABLED         — set to 0 to disable save-to-memory (default: 1)
                               — also enables public/alpha mode: client credentials only
                                 and sequential fulltext (independent of Team 2)
+
+Site access (public hosting):
+  MAYA_SITE_ACCESS_CODE       — shared access code; when set, /api/* requires login
+  MAYA_SITE_AUTH_SECRET       — optional HMAC secret for session cookies (recommended)
+  MAYA_SITE_AUTH_TTL_SEC      — session cookie lifetime in seconds (default: 604800)
+
+Rate limits (public hosting backstop; single worker):
+  MAYA_RATE_LIMIT_ENABLED     — 1/0; default on in public mode (memory off), off locally
+  MAYA_RL_START_PER_HOUR      — max POST /api/conductor/start per IP (default: 8)
+  MAYA_RL_LOGIN_PER_HOUR      — max POST /api/auth/login per IP (default: 30)
+  MAYA_RL_PROBE_PER_HOUR      — max settings connection tests per IP (default: 40)
+  MAYA_RL_API_PER_MINUTE      — max other /api/* calls per IP (default: 180)
   MAYA_MEMORY_PATH            — SQLite file path (default: ./data/maya_memory.sqlite)
   MAYA_MEMORY_RETRIEVE_LIMIT  — max prior records per retrieve (default: 5)
   MAYA_MEMORY_COMPACT_TOP_N   — top papers kept in compact storage (default: 5)
@@ -125,10 +137,12 @@ def get_openai_model_name() -> str:
     """
     Return the OpenAI chat model name to use.
 
-    If the environment variable ``OPENAI_MODEL`` is set, we use that value.
-    Otherwise we fall back to a sensible default for local experimentation.
+    Prefers the active per-run credential bundle (concurrent users), then env.
     """
 
+    active = _active_llm_settings()
+    if active and str(active.get("model") or "").strip():
+        return str(active["model"]).strip()
     return os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
 
 
@@ -136,9 +150,16 @@ def get_openai_base_url() -> str | None:
     """
     Optional custom API base URL (OpenAI-compatible servers).
 
-    Reads ``OPENAI_BASE_URL`` or ``OPENAI_API_BASE``.
+    Prefers the active per-run credential bundle, then ``OPENAI_BASE_URL`` /
+    ``OPENAI_API_BASE``.
     """
 
+    active = _active_llm_settings()
+    if active is not None:
+        raw = active.get("base_url")
+        if _emptyish_env(raw if raw is None else str(raw)):
+            return None
+        return str(raw).strip().rstrip("/")
     raw = os.environ.get("OPENAI_BASE_URL") or os.environ.get("OPENAI_API_BASE")
     if _emptyish_env(raw):
         return None
@@ -149,8 +170,19 @@ def get_openai_api_key() -> str | None:
     """
     API key for the LLM, or ``None`` if not required.
 
-    Empty, ``null``, or unset → ``None``. Placeholder strings are treated as unset.
+    Prefers the active per-run credential bundle so concurrent visitors never
+    share keys through process environment. Empty / placeholder → ``None``.
     """
+
+    active = _active_llm_settings()
+    if active is not None:
+        raw = active.get("api_key")
+        if _emptyish_env(raw if raw is None else str(raw)):
+            return None
+        key = str(raw).strip()
+        if "placeholder" in key.lower():
+            return None
+        return key
 
     raw = os.environ.get("OPENAI_API_KEY")
     if _emptyish_env(raw):
@@ -159,6 +191,15 @@ def get_openai_api_key() -> str | None:
     if "placeholder" in key.lower():
         return None
     return key
+
+
+def _active_llm_settings() -> dict | None:
+    try:
+        from maya.conductor.run_credentials import get_active_llm_settings
+
+        return get_active_llm_settings()
+    except Exception:
+        return None
 
 
 def get_llm_seed() -> int | None:
@@ -354,7 +395,7 @@ def get_max_results_per_task() -> int:
         from maya.conductor.research_settings import get_max_results_per_searcher
 
         return get_max_results_per_searcher()
-    except Exception:  # noqa: BLE001
+    except Exception:
         return _parse_positive_int("MAYA_MAX_RESULTS_PER_TASK", 20)
 
 

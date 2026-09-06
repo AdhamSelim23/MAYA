@@ -1,6 +1,6 @@
 [project]
 name = "maya"
-version = "0.1.0"
+version = "0.2.0"
 description = "Academic literature search multi-agent system (Team 1 research, Team 2 results)"
 readme = "README.md"
 license = { text = "MIT" }
@@ -24,7 +24,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+dev = ["pytest>=8.0", "httpx>=0.27.0", "ruff>=0.8"]
 gui = [
     "fastapi>=0.110",
     "uvicorn[standard]>=0.27",
@@ -42,3 +42,47 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "mcp-servers/maya-papers/tests"]
+pythonpath = ["src", "mcp-servers/maya-papers/src"]
+addopts = "-q"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+extend-exclude = [
+    ".venv",
+    "venv",
+    "gui-maya/dist",
+    "gui-maya/node_modules",
+    "data",
+]
+
+[tool.ruff.lint]
+select = [
+    "E4",
+    "E7",
+    "E9",
+    "F",
+    "I",
+    "UP",
+    "B",
+    "RUF",
+]
+ignore = [
+    "E501",  # formatter owns line length
+    "B008",  # FastAPI dependency defaults
+    "RUF012",  # ClassVar for mutable class attrs — noisy for dataclasses
+    "RUF001",  # intentional en-dashes / unicode in user-facing strings
+    "RUF002",  # intentional en-dashes / unicode in docstrings
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["B", "RUF"]
+"mcp-servers/maya-papers/tests/**" = ["B", "RUF"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+docstring-code-format = true

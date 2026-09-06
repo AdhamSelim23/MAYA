@@ -97,6 +97,8 @@ def build_arxiv_search_query_for_task(
     try:
         from maya_papers_mcp.query_keywords import (
             compose_arxiv_search_query_for_task as compose_task_query,
+        )
+        from maya_papers_mcp.query_keywords import (
             harvest_benchmark_terms,
             harvest_topic_terms,
         )

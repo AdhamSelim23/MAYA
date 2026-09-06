@@ -85,7 +85,7 @@ def fetch_references(
     *,
     limit: int,
     max_pages: int = 2,
-    timeout_sec: float = 30.0,  # noqa: ARG001 — kept for API compatibility
+    timeout_sec: float = 30.0,
 ) -> list[dict[str, Any]]:
     """
     Return up to ``limit`` reference dicts for ``candidate``.

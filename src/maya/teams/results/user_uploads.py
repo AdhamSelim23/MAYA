@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import re
 import uuid
-from typing import Any
 
 from maya.config import get_max_section_chars
 from maya.teams.research.schemas.types import PaperCandidate, ScoredPaper
@@ -41,7 +40,7 @@ def _extract_pdf_text(pdf_bytes: bytes) -> str:
             import fitz  # pymupdf
         except ImportError as exc:
             raise RuntimeError(
-                "PDF upload requires pymupdf. Install with: pip install -e \".[gui]\""
+                'PDF upload requires pymupdf. Install with: pip install -e ".[gui]"'
             ) from exc
 
         doc = fitz.open(stream=pdf_bytes, filetype="pdf")
@@ -114,7 +113,7 @@ def build_fullpaper_from_pdf(
     except Exception:
         body = _extract_pdf_text(pdf_bytes)
         if not body.strip():
-            raise ValueError("PDF contained no extractable text")
+            raise ValueError("PDF contained no extractable text") from None
         sections = _sections_from_body(body)
 
     if not sections:
@@ -204,14 +203,13 @@ def register_upload(
 
     cid = candidate_id or new_upload_candidate_id()
     display_title = title.strip() or "Uploaded paper"
-    document = build_fullpaper_from_pdf(
-        pdf_bytes, candidate_id=cid, title=display_title
-    )
+    document = build_fullpaper_from_pdf(pdf_bytes, candidate_id=cid, title=display_title)
     abstract = ""
     for section in document.get("sections") or []:
-        if section.get("section_id") == "sec_0" or (
-            section.get("title") or ""
-        ).lower() == "abstract":
+        if (
+            section.get("section_id") == "sec_0"
+            or (section.get("title") or "").lower() == "abstract"
+        ):
             abstract = (section.get("text") or "")[:2000]
             break
     if not abstract and document.get("sections"):

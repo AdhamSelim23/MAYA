@@ -7,7 +7,7 @@ Maps LangGraph node updates to human-readable agent status and paper counts.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from maya.conductor.schemas.types import RunProgress, SearchMissionProgress
@@ -48,7 +48,7 @@ _CONDUCTOR_LABELS: dict[str, tuple[str, str]] = {
 
 
 def iso_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def _detail_for_node(team: str, node: str, update: dict[str, Any]) -> str:
@@ -77,7 +77,9 @@ def _detail_for_node(team: str, node: str, update: dict[str, Any]) -> str:
     if team == "team1" and node == "grade_plan":
         count = int(update.get("grader_count") or 0)
         batches = int(update.get("grader_batches_total") or 0)
-        return f"Planning {count} parallel grader{'s' if count != 1 else ''} ({batches} LLM batches)"
+        return (
+            f"Planning {count} parallel grader{'s' if count != 1 else ''} ({batches} LLM batches)"
+        )
     if team == "team1" and node == "grader":
         kept = int(update.get("grader_shard_kept") or 0)
         rejected = int(update.get("grader_shard_rejected") or 0)
@@ -89,7 +91,9 @@ def _detail_for_node(team: str, node: str, update: dict[str, Any]) -> str:
     if team == "team1" and node == "score_plan":
         count = int(update.get("scorer_count") or 0)
         batches = int(update.get("scorer_batches_total") or 0)
-        return f"Planning {count} parallel scorer{'s' if count != 1 else ''} ({batches} LLM batches)"
+        return (
+            f"Planning {count} parallel scorer{'s' if count != 1 else ''} ({batches} LLM batches)"
+        )
     if team == "team1" and node == "scorer":
         scored = int(update.get("scorer_shard_scored") or 0)
         return f"Shard finished — {scored} scored"
@@ -114,7 +118,13 @@ def _detail_for_node(team: str, node: str, update: dict[str, Any]) -> str:
         return "Loading prior memory for this thread"
     if team == "conductor" and node == "memory_store":
         return "Saving run to memory"
-    labels = _TEAM1_LABELS if team == "team1" else _TEAM2_LABELS if team == "team2" else _CONDUCTOR_LABELS
+    labels = (
+        _TEAM1_LABELS
+        if team == "team1"
+        else _TEAM2_LABELS
+        if team == "team2"
+        else _CONDUCTOR_LABELS
+    )
     if node in labels:
         return f"{labels[node][1]} — running"
     return f"{node} — running"
@@ -250,9 +260,7 @@ class ProgressTracker:
             if node == "research_manager_plan":
                 tasks = update.get("search_tasks") or []
                 self.search_tasks_planned = len(tasks)
-                self.searcher_count = int(
-                    update.get("searcher_count") or len(tasks)
-                )
+                self.searcher_count = int(update.get("searcher_count") or len(tasks))
                 self._search_missions = [
                     self._mission_from_task(t) for t in tasks if isinstance(t, dict)
                 ]
@@ -274,8 +282,7 @@ class ProgressTracker:
                 self._refresh_mission_running()
             elif node == "merge_candidates":
                 self.papers_retrieved = int(
-                    update.get("candidates_retrieved_count")
-                    or self._papers_retrieved_accum
+                    update.get("candidates_retrieved_count") or self._papers_retrieved_accum
                 )
                 self.papers_after_dedupe = len(update.get("candidates") or [])
             elif node == "grade_plan":
@@ -306,9 +313,7 @@ class ProgressTracker:
                 tasks = update.get("search_tasks") or []
                 if tasks:
                     self.search_tasks_planned = len(tasks)
-                    self.searcher_count = int(
-                        update.get("searcher_count") or len(tasks)
-                    )
+                    self.searcher_count = int(update.get("searcher_count") or len(tasks))
                     self.search_tasks_completed = 0
                     self._papers_retrieved_accum = 0
                     self.papers_retrieved = 0

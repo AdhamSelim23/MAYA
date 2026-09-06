@@ -11,7 +11,7 @@ def format_elapsed_minutes_seconds(seconds: float | None) -> str:
 
     if seconds is None:
         return "—"
-    total = max(0, int(round(float(seconds))))
+    total = max(0, round(float(seconds)))
     minutes, secs = divmod(total, 60)
     return f"{minutes}m {secs}s"
 

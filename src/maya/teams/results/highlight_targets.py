@@ -24,7 +24,9 @@ def _estimated_page_count(document: FullPaperDocument) -> int:
     if page_sections > 0:
         return page_sections
 
-    total_chars = sum(len(str(section.get("text") or "")) for section in document.get("sections") or [])
+    total_chars = sum(
+        len(str(section.get("text") or "")) for section in document.get("sections") or []
+    )
     return max(1, total_chars // _CHARS_PER_PAGE_ESTIMATE)
 
 

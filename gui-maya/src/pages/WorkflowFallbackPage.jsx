@@ -1,6 +1,6 @@
-import ContentPanel from "../components/layout/ContentPanel.jsx";
-import ContinueButton from "../components/ui/ContinueButton.jsx";
-import { HeaderBrand } from "../components/layout/SessionMeta.jsx";
+import ContentPanel from '../components/layout/ContentPanel.jsx';
+import ContinueButton from '../components/ui/ContinueButton.jsx';
+import { HeaderBrand } from '../components/layout/SessionMeta.jsx';
 
 export default function WorkflowFallbackPage({
   title,
@@ -19,7 +19,7 @@ export default function WorkflowFallbackPage({
         <ContentPanel title={title} badge={badge}>
           {children}
         </ContentPanel>
-        <div className="maya-page-footer" style={{ justifyContent: "flex-end" }}>
+        <div className="maya-page-footer" style={{ justifyContent: 'flex-end' }}>
           {secondaryLabel ? (
             <button type="button" className="maya-btn-ghost" onClick={onSecondary}>
               {secondaryLabel}

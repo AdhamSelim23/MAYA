@@ -1,7 +1,7 @@
-import { useBrandTransition } from "../components/layout/BrandTransition.jsx";
+import { useBrandTransition } from '../components/layout/BrandTransition.jsx';
 
 const DEEP_SEARCH_TOOLTIP =
-  "Deep search follows references most heavily cited within each accepted paper (not globally popular papers). This runs once per accepted paper after the first scoring pass.";
+  'Deep search follows references most heavily cited within each accepted paper (not globally popular papers). This runs once per accepted paper after the first scoring pass.';
 
 export default function MainPage({
   userPrompt,
@@ -51,9 +51,7 @@ export default function MainPage({
           <p className="maya-main-tagline">
             World&apos;s first collaborative AI architecture for academic literature search.
           </p>
-          {tutorialMode ? (
-            <span className="maya-main-badge-tutorial">Tutorial mode</span>
-          ) : null}
+          {tutorialMode ? <span className="maya-main-badge-tutorial">Tutorial mode</span> : null}
         </header>
 
         <form
@@ -93,8 +91,8 @@ export default function MainPage({
               </div>
               <label
                 className={
-                  "maya-deep-search-toggle" +
-                  (clientCredentialsOnly ? " maya-deep-search-toggle--disabled" : "")
+                  'maya-deep-search-toggle' +
+                  (clientCredentialsOnly ? ' maya-deep-search-toggle--disabled' : '')
                 }
                 data-tutorial="deep-search-toggle"
               >
@@ -132,21 +130,26 @@ export default function MainPage({
             <div className="maya-status-row">
               <span className="maya-status-item">
                 <span
-                  className={`maya-status-dot ${modelConnected ? "" : readinessIssues ? "error" : "off"}`}
+                  className={`maya-status-dot ${modelConnected ? '' : readinessIssues ? 'error' : 'off'}`}
                 />
-                Model {modelConnected ? "Connected" : "Not connected"}
+                Model {modelConnected ? 'Connected' : 'Not connected'}
               </span>
               <span className="maya-status-item">
                 <span
-                  className={`maya-status-dot ${databaseConnected ? "" : readinessIssues ? "error" : "off"}`}
+                  className={`maya-status-dot ${databaseConnected ? '' : readinessIssues ? 'error' : 'off'}`}
                 />
-                Database {databaseConnected ? "Connected" : "Not connected"}
+                Database {databaseConnected ? 'Connected' : 'Not connected'}
               </span>
             </div>
           </div>
         </form>
       </div>
-      <span className="maya-main-alpha">Alpha build</span>
+      <span
+        className="maya-main-alpha"
+        title="Alpha 0.2.0 — you supply and pay for your own LLM API tokens. Runs are not saved to shared memory on the public host."
+      >
+        Alpha 0.2.0
+      </span>
     </div>
   );
 }

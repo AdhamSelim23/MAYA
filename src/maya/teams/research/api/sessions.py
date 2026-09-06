@@ -7,7 +7,7 @@ Each session maps to one LangGraph checkpoint thread.
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 from langgraph.checkpoint.memory import MemorySaver
@@ -54,9 +54,7 @@ def start_research(user_prompt: str) -> dict[str, Any]:
     result = graph.invoke({"user_prompt": prompt, "phase": "setup"}, config)
     interrupt = extract_interrupt_value(result)
     if not interrupt or interrupt.get("kind") != "g1":
-        raise RuntimeError(
-            "Expected G1 interrupt; check OPENAI_BASE_URL, OPENAI_MODEL, and logs."
-        )
+        raise RuntimeError("Expected G1 interrupt; check OPENAI_BASE_URL, OPENAI_MODEL, and logs.")
 
     _SESSIONS[session_id] = ResearchSession(
         session_id=session_id,
@@ -83,8 +81,7 @@ def submit_g1(session_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         "confirmed": True,
         "selected_variant_ids": payload.get("selected_variant_ids") or [],
         "tags": payload.get("tags") or [],
-        "extraction_scheme": payload.get("extraction_scheme")
-        or EXAMPLE_EXTRACTION_SCHEME,
+        "extraction_scheme": payload.get("extraction_scheme") or EXAMPLE_EXTRACTION_SCHEME,
     }
     if payload.get("prompt_variants") is not None:
         g1["prompt_variants"] = payload["prompt_variants"]

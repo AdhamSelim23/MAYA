@@ -132,7 +132,7 @@ def _collect_database_provider_candidates(
             pdf_url, source, abstract = resolved
             label = provider_id if source == "mcp" else source
             _append_pdf_candidate(candidates, seen_urls, pdf_url, label, abstract)
-        except Exception:  # noqa: BLE001
+        except Exception:
             continue
 
 
@@ -148,7 +148,7 @@ def _collect_openalex_content_pdf_candidates(
 
     try:
         work = fetch_openalex_work_raw_by_doi(doi)
-    except Exception:  # noqa: BLE001
+    except Exception:
         return None
 
     if not work:
@@ -374,7 +374,7 @@ def fetch_europepmc_fulltext_by_doi(doi: str) -> tuple[str, str | None] | None:
             xml_response.raise_for_status()
             body = _xml_to_plain_text(xml_response.content)
             abstract = (hit.get("abstractText") or "").strip() or None
-    except Exception:  # noqa: BLE001
+    except Exception:
         return None
 
     if len(body.strip()) < _MIN_ALTERNATE_BODY_CHARS:
@@ -390,7 +390,7 @@ def fetch_openalex_tei_fulltext_by_doi(doi: str) -> tuple[str, str | None] | Non
 
     try:
         work = fetch_openalex_work_raw_by_doi(doi)
-    except Exception:  # noqa: BLE001
+    except Exception:
         return None
 
     if not work:
@@ -414,7 +414,7 @@ def fetch_openalex_tei_fulltext_by_doi(doi: str) -> tuple[str, str | None] | Non
     try:
         xml_bytes = download_bytes(tei_url)
         body = tei_xml_to_plain_text(xml_bytes)
-    except Exception:  # noqa: BLE001
+    except Exception:
         return None
 
     if len(body.strip()) < _MIN_ALTERNATE_BODY_CHARS:
@@ -439,7 +439,7 @@ def _collect_provider_abstract_text(doi: str) -> tuple[str, str] | None:
             if abstract:
                 chunks.append(abstract)
                 sources.append("openalex")
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
 
     for provider_id in fulltext_fallback_provider_ids():
@@ -453,7 +453,7 @@ def _collect_provider_abstract_text(doi: str) -> tuple[str, str] | None:
             if abstract and abstract not in chunks:
                 chunks.append(abstract)
                 sources.append(provider_id)
-        except Exception:  # noqa: BLE001
+        except Exception:
             continue
 
     try:
@@ -462,7 +462,7 @@ def _collect_provider_abstract_text(doi: str) -> tuple[str, str] | None:
         if abstract and abstract not in chunks:
             chunks.append(abstract)
             sources.append("unpaywall")
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
 
     if not chunks:
@@ -501,7 +501,7 @@ def _fetch_alternate_fulltext(
             body, abstract = result
             if body.strip():
                 return body.strip(), source, abstract or abstract_hint
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             errors.append(f"{source}: {exc}")
             continue
 
@@ -523,11 +523,7 @@ def _build_fulltext_from_body(
     max_section_chars: int | None,
 ) -> dict[str, Any]:
     display_title = (title or "").strip() or "Full text"
-    body_cap = (
-        max_section_chars
-        if max_section_chars is not None
-        else get_fulltext_body_max_chars()
-    )
+    body_cap = max_section_chars if max_section_chars is not None else get_fulltext_body_max_chars()
     sections = make_sections_from_text(
         body,
         abstract=abstract_hint,
@@ -624,7 +620,7 @@ def fetch_fulltext(
                 sections=sections,
                 source=source,
             )
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             errors.append(f"{source}: {exc} ({pdf_url})")
             continue
 
@@ -644,7 +640,7 @@ def fetch_fulltext(
                     abstract_hint=alt_abstract,
                     max_section_chars=max_section_chars,
                 )
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             errors.append(f"alternate: {exc}")
 
     if not candidates and not errors:

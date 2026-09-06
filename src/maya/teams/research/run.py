@@ -11,7 +11,6 @@ Requires ``OPENAI_API_KEY`` for LLM steps and ``MAYA_MCP_COMMAND`` for live sear
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 import uuid
 from pathlib import Path
@@ -239,10 +238,7 @@ def _print_report(result: dict[str, Any]) -> None:
         print(f"\nTop papers ({len(papers)}):")
         for paper in papers[:10]:
             cand = paper.get("candidate", {})
-            print(
-                f"  - {cand.get('title', '?')[:80]} "
-                f"(score={paper.get('relevance_score')})"
-            )
+            print(f"  - {cand.get('title', '?')[:80]} (score={paper.get('relevance_score')})")
 
 
 def run_plan_only(state_file: Path, output: Path | None) -> None:
@@ -374,9 +370,7 @@ def main(argv: list[str] | None = None) -> None:
 
     if through_g2:
         setup = build_setup_graph().compile(checkpointer=checkpointer)
-        result = run_setup_graph_until(
-            setup, config, user_prompt, stop_after="g2"
-        )
+        result = run_setup_graph_until(setup, config, user_prompt, stop_after="g2")
         if args.output:
             _save_snapshot(setup, config, args.output, thread_id=thread_id)
         print(f"\nThread id for resume: {thread_id}")

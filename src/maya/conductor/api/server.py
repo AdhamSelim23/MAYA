@@ -11,24 +11,41 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.staticfiles import StaticFiles
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from fastapi.responses import Response as FastAPIResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import Response
-from fastapi.responses import Response as FastAPIResponse
-from pydantic import BaseModel, Field
 
+from maya import config
 from maya.conductor.api import sessions
 from maya.conductor.api.mcp_probe import probe_mcp_search
+from maya.conductor.api.rate_limit import rate_limit_middleware
 from maya.conductor.api.readiness import get_readiness
+from maya.conductor.api.request_log import (
+    configure_maya_logging,
+    request_log_middleware,
+)
+from maya.conductor.api.site_auth import (
+    auth_status,
+    clear_auth_cookie,
+    create_session_token,
+    set_auth_cookie,
+    site_auth_middleware,
+    site_auth_required,
+    verify_access_code,
+)
 from maya.conductor.credential_context import temporary_credentials_context
-from maya import config
 from maya.conductor.llm_settings import (
     _persist_llm_settings,
     apply_llm_settings_to_env,
     load_llm_settings,
     prepare_llm_settings_for_save,
+)
+from maya.conductor.llm_settings import (
     settings_for_api as llm_settings_for_api,
 )
 from maya.conductor.llm_settings_probe import probe_llm_settings
@@ -50,12 +67,13 @@ from maya.conductor.research_settings import (
 app = FastAPI(
     title="Maya Conductor API",
     description="Hub API: Team 1 research → Team 2 results → memory (G_confirm)",
-    version="0.1.0",
+    version="0.2.0",
 )
 
 
 @app.on_event("startup")
 def _startup_apply_saved_settings() -> None:
+    configure_maya_logging()
     if config.client_credentials_only():
         _wipe_shared_credential_files()
         apply_llm_settings_to_env(load_llm_settings())
@@ -66,17 +84,19 @@ def _startup_apply_saved_settings() -> None:
 
 
 def _wipe_shared_credential_files() -> None:
-    """Remove leaked credentials from shared server disk (public/alpha hosting)."""
+    """Remove leaked credentials/settings from shared server disk (public hosting)."""
 
     from maya.conductor.llm_settings import settings_path as llm_path
     from maya.conductor.mcp_settings import settings_path as mcp_path
+    from maya.conductor.research_settings import settings_path as research_path
 
-    for path in (llm_path(), mcp_path()):
+    for path in (llm_path(), mcp_path(), research_path()):
         try:
             if path.is_file():
                 path.unlink()
         except OSError:
             pass
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -92,6 +112,14 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.middleware("http")(site_auth_middleware)
+app.middleware("http")(rate_limit_middleware)
+app.middleware("http")(request_log_middleware)
+
+
+class SiteLoginRequest(BaseModel):
+    access_code: str = Field(..., min_length=1, description="Shared site access code")
 
 
 class StartRequest(BaseModel):
@@ -111,6 +139,10 @@ class StartRequest(BaseModel):
     client_mcp: dict[str, Any] | None = Field(
         default=None,
         description="Browser-only MCP/database credentials (public hosting)",
+    )
+    client_research: dict[str, Any] | None = Field(
+        default=None,
+        description="Browser-only research GUI settings (public hosting)",
     )
 
 
@@ -149,12 +181,15 @@ class LlmSettingsUpdate(BaseModel):
 def api_get_research_settings() -> dict[str, Any]:
     """Deep search and other research GUI settings."""
 
+    # Public mode: never expose shared-disk settings (visitor prefs are browser-only).
+    if config.client_credentials_only():
+        return research_settings_for_api({})
     return research_settings_for_api()
 
 
 @app.put("/api/conductor/research-settings")
 def api_put_research_settings(body: ResearchSettingsUpdate) -> dict[str, Any]:
-    """Save research GUI settings."""
+    """Validate research GUI settings (persist only when not in public client mode)."""
 
     try:
         saved = save_research_settings(
@@ -185,11 +220,7 @@ def api_put_llm_settings(
 ) -> dict[str, Any]:
     """Save LLM settings and apply to the running API process."""
 
-    existing = (
-        {}
-        if config.client_credentials_only()
-        else load_llm_settings(create_default=False)
-    )
+    existing = {} if config.client_credentials_only() else load_llm_settings(create_default=False)
     try:
         prepared = prepare_llm_settings_for_save(
             {
@@ -265,11 +296,7 @@ async def api_put_mcp_settings(
 ) -> dict[str, Any]:
     """Save MCP database settings and apply to the running API process."""
 
-    existing = (
-        {}
-        if config.client_credentials_only()
-        else load_mcp_settings(create_default=False)
-    )
+    existing = {} if config.client_credentials_only() else load_mcp_settings(create_default=False)
     try:
         prepared = prepare_mcp_settings_for_save(
             {
@@ -290,9 +317,7 @@ async def api_put_mcp_settings(
             return response
         # Run the blocking probe off the event loop so a slow/rate-limited
         # provider (e.g. arXiv) never freezes the whole API.
-        connection_test = await run_in_threadpool(
-            _probe_mcp_with_credentials, prepared
-        )
+        connection_test = await run_in_threadpool(_probe_mcp_with_credentials, prepared)
         if not connection_test.get("ok"):
             raise HTTPException(
                 status_code=400,
@@ -309,7 +334,7 @@ async def api_put_mcp_settings(
             from maya.teams.research.mcp.client import reset_persistent_mcp_session
 
             await reset_persistent_mcp_session()
-        except Exception:  # noqa: BLE001
+        except Exception:
             pass
         return settings_for_api(saved)
 
@@ -327,7 +352,7 @@ async def api_put_mcp_settings(
         from maya.teams.research.mcp.client import reset_persistent_mcp_session
 
         await reset_persistent_mcp_session()
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
 
     response = settings_for_api(saved)
@@ -337,7 +362,46 @@ async def api_put_mcp_settings(
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "service": "conductor"}
+    return {"status": "ok", "service": "conductor", "version": "0.2.0"}
+
+
+@app.get("/api/auth/status")
+def api_auth_status(request: Request) -> dict[str, Any]:
+    """Whether site auth is configured and whether this browser is signed in."""
+
+    return auth_status(request)
+
+
+@app.post("/api/auth/login")
+def api_auth_login(body: SiteLoginRequest, request: Request) -> JSONResponse:
+    if not site_auth_required():
+        return JSONResponse(
+            {
+                "ok": True,
+                "required": False,
+                "authenticated": True,
+                "detail": "Site auth is disabled",
+            }
+        )
+    if not verify_access_code(body.access_code):
+        raise HTTPException(status_code=401, detail="Invalid access code")
+    token = create_session_token()
+    response = JSONResponse({"ok": True, "required": True, "authenticated": True})
+    set_auth_cookie(response, request, token)
+    return response
+
+
+@app.post("/api/auth/logout")
+def api_auth_logout(request: Request) -> JSONResponse:
+    response = JSONResponse(
+        {
+            "ok": True,
+            "required": site_auth_required(),
+            "authenticated": False,
+        }
+    )
+    clear_auth_cookie(response, request)
+    return response
 
 
 @app.get("/favicon.ico", include_in_schema=False)
@@ -353,7 +417,7 @@ def api_mcp_probe(body: McpProbeRequest) -> dict[str, Any]:
 
     try:
         return probe_mcp_search(body.query, limit=body.limit)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
@@ -373,15 +437,39 @@ def api_start(body: StartRequest) -> dict[str, Any]:
             deep_search_enabled=body.deep_search,
             client_llm=body.client_llm,
             client_mcp=body.client_mcp,
+            client_research=body.client_research,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+def _owner_token_from_request(request: Request, body: dict[str, Any] | None = None) -> str | None:
+    header = (request.headers.get("x-maya-owner-token") or "").strip()
+    if header:
+        return header
+    query = (request.query_params.get("owner_token") or "").strip()
+    if query:
+        return query
+    if body and isinstance(body.get("owner_token"), str):
+        return body.get("owner_token") or None
+    return None
+
+
+def _http_from_session_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, PermissionError):
+        return HTTPException(status_code=403, detail=str(exc))
+    if isinstance(exc, ValueError):
+        msg = str(exc)
+        status = 404 if "not found" in msg.lower() else 400
+        return HTTPException(status_code=status, detail=msg)
+    return HTTPException(status_code=500, detail=str(exc))
 
 
 @app.post("/api/conductor/{session_id}/uploads")
 async def api_upload_paper(
+    request: Request,
     session_id: str,
     file: UploadFile = File(..., description="PDF file"),
     title: str = Form(""),
@@ -405,22 +493,28 @@ async def api_upload_paper(
             title=title.strip(),
             doi=doi.strip() or None,
             url=url.strip() or None,
+            owner_token=_owner_token_from_request(request),
         )
+    except PermissionError as exc:
+        raise _http_from_session_error(exc) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
 @app.post("/api/conductor/{session_id}/resume")
-def api_resume(session_id: str, body: dict[str, Any]) -> dict[str, Any]:
+def api_resume(session_id: str, body: dict[str, Any], request: Request) -> dict[str, Any]:
     try:
-        return sessions.resume_conductor(session_id, body)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except Exception as exc:  # noqa: BLE001
+        owner = _owner_token_from_request(request, body)
+        body = dict(body)
+        body.pop("owner_token", None)
+        return sessions.resume_conductor(session_id, body, owner_token=owner)
+    except (PermissionError, ValueError) as exc:
+        raise _http_from_session_error(exc) from exc
+    except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
@@ -435,24 +529,33 @@ def api_thread_memory_status(thread_id: str) -> dict[str, Any]:
 
 
 @app.get("/api/conductor/{session_id}/status")
-def api_status(session_id: str) -> dict[str, Any]:
+def api_status(session_id: str, request: Request) -> dict[str, Any]:
     try:
-        return sessions.get_status(session_id)
-    except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return sessions.get_status(
+            session_id,
+            owner_token=_owner_token_from_request(request),
+        )
+    except (PermissionError, ValueError) as exc:
+        raise _http_from_session_error(exc) from exc
 
 
 @app.get("/api/conductor/{session_id}/papers/{candidate_id}/pdf")
-def api_paper_pdf(session_id: str, candidate_id: str) -> FastAPIResponse:
+def api_paper_pdf(session_id: str, candidate_id: str, request: Request) -> FastAPIResponse:
     """Download the open-access PDF for an analyzed paper."""
 
     try:
-        content, filename = sessions.get_paper_pdf(session_id, candidate_id)
+        content, filename = sessions.get_paper_pdf(
+            session_id,
+            candidate_id,
+            owner_token=_owner_token_from_request(request),
+        )
+    except PermissionError as exc:
+        raise _http_from_session_error(exc) from exc
     except ValueError as exc:
         msg = str(exc)
         status = 404 if "not found" in msg.lower() or "Session not found" in msg else 400
         raise HTTPException(status_code=status, detail=msg) from exc
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     return FastAPIResponse(
@@ -465,18 +568,21 @@ def api_paper_pdf(session_id: str, candidate_id: str) -> FastAPIResponse:
 
 
 @app.get("/api/conductor/{session_id}/run-report.pdf")
-def api_run_report_pdf(session_id: str) -> FastAPIResponse:
+def api_run_report_pdf(session_id: str, request: Request) -> FastAPIResponse:
     """Download summary, papers found, highlights, and draft as one PDF."""
 
     try:
-        content, filename = sessions.get_run_report_pdf(session_id)
+        content, filename = sessions.get_run_report_pdf(
+            session_id,
+            owner_token=_owner_token_from_request(request),
+        )
+    except PermissionError as exc:
+        raise _http_from_session_error(exc) from exc
     except ValueError as exc:
         msg = str(exc)
         status = 404 if "not found" in msg.lower() or "Session not found" in msg else 400
         raise HTTPException(status_code=status, detail=msg) from exc
-    except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     return FastAPIResponse(
@@ -489,18 +595,21 @@ def api_run_report_pdf(session_id: str) -> FastAPIResponse:
 
 
 @app.get("/api/conductor/{session_id}/token-usage.pdf")
-def api_token_usage_pdf(session_id: str) -> FastAPIResponse:
+def api_token_usage_pdf(session_id: str, request: Request) -> FastAPIResponse:
     """Download input prompt, run settings, and per-agent token usage as PDF."""
 
     try:
-        content, filename = sessions.get_token_usage_pdf(session_id)
+        content, filename = sessions.get_token_usage_pdf(
+            session_id,
+            owner_token=_owner_token_from_request(request),
+        )
+    except PermissionError as exc:
+        raise _http_from_session_error(exc) from exc
     except ValueError as exc:
         msg = str(exc)
         status = 404 if "not found" in msg.lower() or "Session not found" in msg else 400
         raise HTTPException(status_code=status, detail=msg) from exc
-    except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     return FastAPIResponse(

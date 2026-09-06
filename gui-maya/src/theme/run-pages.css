@@ -462,7 +462,7 @@
   overflow: hidden;
 }
 
-.maya-done-tab-body--highlights [data-tutorial="done-highlights"] {
+.maya-done-tab-body--highlights [data-tutorial='done-highlights'] {
   flex: 1;
   min-height: 0;
   display: flex;

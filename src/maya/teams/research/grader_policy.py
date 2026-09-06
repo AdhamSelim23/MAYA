@@ -150,12 +150,8 @@ def candidate_provenance(candidate: PaperCandidate) -> dict[str, Any]:
         "is_deep_search": task_id.startswith("ds_"),
         "is_recall_search": task_id.startswith(("st_recall_", "st_broad_")),
         "deep_search_source_title": source_title[:200] if source_title else "",
-        "deep_search_parent_influential": bool(
-            candidate.get("deep_search_parent_influential")
-        ),
-        "deep_search_parent_citation_count": candidate.get(
-            "deep_search_parent_citation_count"
-        ),
+        "deep_search_parent_influential": bool(candidate.get("deep_search_parent_influential")),
+        "deep_search_parent_citation_count": candidate.get("deep_search_parent_citation_count"),
     }
 
 
@@ -173,8 +169,8 @@ def _shared_grader_rules() -> str:
     return (
         "- Use the relevance_form criteria and rq_facets as the rubric (not free-form RQ guesswork).\n"
         "- Reject on title alone ONLY when the domain mismatch is unambiguous; otherwise use the abstract.\n"
-        "- decision values: \"core\" (direct RQ fit), \"peripheral\" (background/adjacent), "
-        "\"reject\" (clearly out of scope).\n"
+        '- decision values: "core" (direct RQ fit), "peripheral" (background/adjacent), '
+        '"reject" (clearly out of scope).\n'
         "- Include matched_facets and failed_facets (lists of rq_facet ids).\n"
     )
 
@@ -193,8 +189,7 @@ def _mode_instructions(mode: GraderMode, rq_type: str) -> str:
     base = _shared_grader_rules()
     if mode == "strict":
         return (
-            base
-            + "- Mode strict: keep only with clear primary-facet overlap; peripheral when the "
+            base + "- Mode strict: keep only with clear primary-facet overlap; peripheral when the "
             "abstract partially addresses topic or method; reject otherwise.\n"
         )
     if mode == "balanced":
@@ -203,7 +198,7 @@ def _mode_instructions(mode: GraderMode, rq_type: str) -> str:
             + "- Mode balanced (middle ground): keep core when the paper directly addresses the RQ.\n"
             + "- Keep peripheral when the abstract shows evidence for topic, method, population, "
             "or enabling context — not only when both topic and method match.\n"
-            + "- For borderline papers, prefer decision \"peripheral\" over \"reject\"; "
+            + '- For borderline papers, prefer decision "peripheral" over "reject"; '
             "let the Scorer and handoff threshold trim weak matches.\n"
             + "- Reject only clear domain mismatches (unrelated field, no plausible link to any facet).\n"
             + "- Reject broad opinion or policy commentary with no link to the RQ facets.\n"
@@ -212,13 +207,12 @@ def _mode_instructions(mode: GraderMode, rq_type: str) -> str:
             "plausibly adjacent to the RQ.\n"
         )
     return (
-        base
-        + "- Mode open: keep if the paper plausibly addresses ANY rq_facet; reject only "
+        base + "- Mode open: keep if the paper plausibly addresses ANY rq_facet; reject only "
         "if it addresses NONE.\n"
-        + "- For borderline papers, prefer decision \"peripheral\" over \"reject\".\n"
+        + '- For borderline papers, prefer decision "peripheral" over "reject".\n'
         + "- Mode open: cast a wide net — peripheral and enabling/context papers are kept "
         "for scoring; only reject obvious domain mismatches.\n"
-        + f"- RQ type \"{rq_type}\": bias toward keeping survey/context/method papers when "
+        + f'- RQ type "{rq_type}": bias toward keeping survey/context/method papers when '
         "they support landscape-style questions.\n"
     )
 
@@ -366,9 +360,7 @@ def core_criterion_ids(relevance_form: RelevanceForm | None) -> list[str]:
         reverse=True,
     )
     core = [
-        str(c["id"])
-        for c in ranked
-        if float(c.get("weight") or 0) >= CORE_CRITERION_WEIGHT_MIN
+        str(c["id"]) for c in ranked if float(c.get("weight") or 0) >= CORE_CRITERION_WEIGHT_MIN
     ]
     if core:
         return core[:3]

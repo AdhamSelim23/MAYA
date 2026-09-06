@@ -6,8 +6,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from maya.config import get_max_results_per_task, get_mcp_tool_search
 from maya.conductor.mcp_settings import apply_mcp_settings_to_env, load_mcp_settings
+from maya.config import get_max_results_per_task, get_mcp_tool_search
 from maya.teams.research.mcp.search import (
     build_mcp_args_for_search,
     run_search_task_sync,

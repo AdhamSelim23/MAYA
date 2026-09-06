@@ -73,9 +73,7 @@ def start_results(research_report: dict[str, Any]) -> dict[str, Any]:
 
     interrupt = extract_interrupt_value(result)
     if not interrupt or interrupt.get("kind") != "g3":
-        raise RuntimeError(
-            "Expected G3 interrupt; check research_report and server logs."
-        )
+        raise RuntimeError("Expected G3 interrupt; check research_report and server logs.")
 
     _SESSIONS[session_id] = ResultsSession(
         session_id=session_id,

@@ -10,9 +10,9 @@ from typing import TypedDict
 from maya.teams.results.mcp.mapper import quote_in_section
 from maya.teams.results.schemas.types import (
     FullPaperDocument,
+    HighlightInputItem,
     HighlightRecordInput,
     HighlightSpan,
-    HighlightInputItem,
 )
 
 
@@ -35,10 +35,7 @@ def make_highlight_id(candidate_id: str, section_id: str, quote: str) -> str:
 
 
 def _section_by_id(document: FullPaperDocument) -> dict[str, str]:
-    return {
-        s["section_id"]: s["text"]
-        for s in document.get("sections") or []
-    }
+    return {s["section_id"]: s["text"] for s in document.get("sections") or []}
 
 
 def highlight_sections(
@@ -91,21 +88,15 @@ def highlight_sections(
             continue
 
         if not quote_in_section(quote, section_text, normalized=False):
-            if allow_normalized_match and quote_in_section(
-                quote, section_text, normalized=True
-            ):
+            if allow_normalized_match and quote_in_section(quote, section_text, normalized=True):
                 pass
             else:
                 rejected += 1
-                messages.append(
-                    f"highlight {index}: quote not found in section {section_id}"
-                )
+                messages.append(f"highlight {index}: quote not found in section {section_id}")
                 continue
 
         span: HighlightSpan = {
-            "highlight_id": make_highlight_id(
-                document["candidate_id"], section_id, quote
-            ),
+            "highlight_id": make_highlight_id(document["candidate_id"], section_id, quote),
             "section_id": section_id,
             "quote": quote,
             "what_it_is": what,

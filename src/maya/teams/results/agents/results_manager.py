@@ -9,7 +9,6 @@ from maya.teams.research.schemas.types import ResearchReport
 from maya.teams.results.planning import plan_analysis_tasks_with_count
 from maya.teams.results.schemas.types import (
     ResultsReport,
-    ResultsReportStats,
     Team2State,
 )
 
@@ -38,9 +37,7 @@ def build_skipped_results_report(report: ResearchReport) -> ResultsReport:
             "total_highlights": 0,
         },
         "failed_tasks": [],
-        "notes_for_conductor": (
-            "Team 2 skipped: Team 1 returned no papers or no_results status."
-        ),
+        "notes_for_conductor": ("Team 2 skipped: Team 1 returned no papers or no_results status."),
     }
 
 

@@ -14,6 +14,15 @@ services:
       # Team 2 / G3 stays ON (decoupled from memory).
       - key: MAYA_TEAM2_ENABLED
         value: "1"
+      # Set a strong shared access code in the Render dashboard (do not commit secrets).
+      # Leave unset only for private/local testing — public URLs should set this.
+      - key: MAYA_SITE_ACCESS_CODE
+        sync: false
+      - key: MAYA_SITE_AUTH_SECRET
+        sync: false
+      # In-app per-IP rate limits (also default on when memory is off).
+      - key: MAYA_RATE_LIMIT_ENABLED
+        value: "1"
       # Bundled literature-search MCP server (also set in the Dockerfile).
       - key: MAYA_MCP_COMMAND
         value: "python -m maya_papers_mcp"
@@ -25,7 +34,7 @@ services:
       - key: MAYA_FULLTEXT_BODY_MAX_CHARS
         value: "80000"
       - key: MAYA_MAX_ANALYSIS_TASKS
-        value: "2"
+        value: "1"
       - key: MAYA_MAX_PAPERS_TO_ANALYZE
         value: "5"
       - key: MAYA_GRADER_WORKERS

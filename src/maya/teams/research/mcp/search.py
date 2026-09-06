@@ -5,29 +5,29 @@ Run one ``SearchTask`` against MCP and return mapped candidates.
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Callable, Awaitable
+from collections.abc import Awaitable, Callable
+from typing import Any
 
 from typing_extensions import TypedDict
 
+from maya.config import get_arxiv_429_cooldown_sec, get_semantic_scholar_429_cooldown_sec
 from maya.teams.research.mcp.client import call_tool, run_on_research_loop
-from maya.teams.research.mcp.exceptions import flatten_exception
 from maya.teams.research.mcp.diagnostics import (
     McpAttemptDiagnostic,
     McpSearchDiagnostic,
     build_search_diagnostic,
     summarize_mcp_payload,
 )
+from maya.teams.research.mcp.exceptions import flatten_exception
 from maya.teams.research.mcp.mapper import (
     extract_records_from_tool_result,
     mcp_record_to_candidate,
 )
 from maya.teams.research.schemas.types import FailedTask, PaperCandidate, SearchTask
-from maya.config import get_arxiv_429_cooldown_sec, get_semantic_scholar_429_cooldown_sec
 from maya.teams.research.validation import validate_search_task_limit
 
 # Type for tests: inject a fake MCP caller instead of opening a real session.
 ToolCaller = Callable[[str, dict[str, Any]], Awaitable[Any]]
-
 
 
 class SearchTaskResult(TypedDict):
@@ -127,7 +127,7 @@ async def _call_with_retries(
                 {"attempt": attempt + 1, "ok": True},
             )
             return raw, attempts
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             last_exc = exc
             attempts.append(
                 {
@@ -184,7 +184,7 @@ async def run_search_task(
     attempts: list[McpAttemptDiagnostic] = []
     try:
         raw, attempts = await _call_with_retries(caller, tool_name, arguments)
-    except Exception as exc:  # noqa: BLE001 — convert any MCP failure to FailedTask
+    except Exception as exc:
         err_text = flatten_exception(exc)
         diag = build_search_diagnostic(
             task,

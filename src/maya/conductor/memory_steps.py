@@ -4,7 +4,7 @@ Conductor memory retrieve / store steps (calls ``maya.memory`` only).
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from collections.abc import Callable
 
 from maya.conductor.macro_plan import mark_step_status
 from maya.conductor.schemas.types import ConductorState
@@ -74,7 +74,7 @@ def run_memory_store(
     )
     try:
         store_fn(record)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         plan = mark_step_status(
             state["macro_plan"],
             "memory_store",

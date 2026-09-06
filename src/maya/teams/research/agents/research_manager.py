@@ -12,7 +12,6 @@ from maya.teams.research.agents.grader import (
     GRADER_NO_DECISIONS_REASON,
 )
 from maya.teams.research.agents.scorer import SCORER_JSON_FALLBACK_RATIONALE
-from maya.teams.research.search_planning_llm import plan_search_tasks_auto
 from maya.teams.research.retrieved_papers import (
     build_retrieved_paper_entries,
     papers_for_handoff,
@@ -26,6 +25,7 @@ from maya.teams.research.schemas.types import (
     ScoredPaper,
     Team1State,
 )
+from maya.teams.research.search_planning_llm import plan_search_tasks_auto
 
 logger = logging.getLogger(__name__)
 
@@ -138,8 +138,7 @@ def build_research_report(state: Team1State) -> ResearchReport:
         notes += f" {len(failed_tasks)} search task(s) failed."
     if grader_fallbacks or scorer_fallbacks:
         notes += (
-            f" Degraded: {grader_fallbacks} grader and {scorer_fallbacks} scorer "
-            "JSON fallback(s)."
+            f" Degraded: {grader_fallbacks} grader and {scorer_fallbacks} scorer JSON fallback(s)."
         )
 
     diagnostics = list(state.get("search_diagnostics") or [])

@@ -6,7 +6,6 @@ from contextlib import contextmanager
 
 import httpx
 import pytest
-
 from maya_papers_mcp.semantic_scholar_client import search_semantic_scholar
 
 
@@ -45,6 +44,7 @@ def test_search_semantic_scholar_retries_after_429(monkeypatch: pytest.MonkeyPat
             return FakeResponse(200)
 
     monkeypatch.setattr("maya_papers_mcp.semantic_scholar_client.httpx.Client", FakeClient)
+
     @contextmanager
     def _noop_slot() -> object:
         yield

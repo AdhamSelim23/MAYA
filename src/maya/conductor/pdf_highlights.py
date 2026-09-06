@@ -77,9 +77,7 @@ def apply_pdf_highlights(
     try:
         import fitz  # pymupdf
     except ImportError as exc:
-        raise ValueError(
-            "Highlighted PDF export requires PyMuPDF (pip install pymupdf)"
-        ) from exc
+        raise ValueError("Highlighted PDF export requires PyMuPDF (pip install pymupdf)") from exc
 
     doc = fitz.open(stream=pdf_bytes, filetype="pdf")
     marked: set[tuple[int, int, int, int, int]] = set()

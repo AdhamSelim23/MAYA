@@ -10,8 +10,8 @@ import math
 
 from maya.config import get_grader_batch_size, get_scorer_batch_size
 from maya.teams.research.schemas.types import (
-    GradeTask,
     GradedPaper,
+    GradeTask,
     PaperCandidate,
     ScoreTask,
 )
@@ -77,13 +77,9 @@ def plan_score_tasks(
 
 def total_grader_batches(tasks: list[GradeTask]) -> int:
     batch_size = get_grader_batch_size()
-    return sum(
-        math.ceil(len(t.get("candidates") or []) / batch_size) for t in tasks
-    )
+    return sum(math.ceil(len(t.get("candidates") or []) / batch_size) for t in tasks)
 
 
 def total_scorer_batches(tasks: list[ScoreTask]) -> int:
     batch_size = get_scorer_batch_size()
-    return sum(
-        math.ceil(len(t.get("graded_kept") or []) / batch_size) for t in tasks
-    )
+    return sum(math.ceil(len(t.get("graded_kept") or []) / batch_size) for t in tasks)

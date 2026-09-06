@@ -49,24 +49,24 @@ def plan_analysis_tasks(
     max_analysis_tasks: int | None = None,
 ) -> list[AnalysisTask]:
     """
-    Plan parallel Researcher tasks from G3-selected papers.
+      Plan parallel Researcher tasks from G3-selected papers.
 
-    Default policy: one paper per Researcher, up to ``max_analysis_tasks`` (10).
-    When more papers are selected, batch size increases (e.g. 20 papers → 10
-  researchers × 2 papers) so every paper is still analyzed without dropping any.
+      Default policy: one paper per Researcher, up to ``max_analysis_tasks`` (10).
+      When more papers are selected, batch size increases (e.g. 20 papers → 10
+    researchers × 2 papers) so every paper is still analyzed without dropping any.
 
-    Preserves ``selected_papers`` order (G3 resume order).
+      Preserves ``selected_papers`` order (G3 resume order).
 
-    Args:
-        selected_papers: Papers the user chose at G3 (≥1).
-        max_papers_per_task: Override env default batch size.
-        max_analysis_tasks: Override env cap on parallel tasks.
+      Args:
+          selected_papers: Papers the user chose at G3 (≥1).
+          max_papers_per_task: Override env default batch size.
+          max_analysis_tasks: Override env cap on parallel tasks.
 
-    Returns:
-        List of ``AnalysisTask`` for LangGraph ``Send`` fan-out.
+      Returns:
+          List of ``AnalysisTask`` for LangGraph ``Send`` fan-out.
 
-    Raises:
-        ValueError: if ``selected_papers`` is empty.
+      Raises:
+          ValueError: if ``selected_papers`` is empty.
     """
 
     if not selected_papers:
@@ -76,19 +76,13 @@ def plan_analysis_tasks(
         groups = _chunk_papers(selected_papers, 1)
     else:
         per_task_limit = (
-            max_papers_per_task
-            if max_papers_per_task is not None
-            else get_max_papers_per_task()
+            max_papers_per_task if max_papers_per_task is not None else get_max_papers_per_task()
         )
         task_cap = (
-            max_analysis_tasks
-            if max_analysis_tasks is not None
-            else get_max_analysis_tasks()
+            max_analysis_tasks if max_analysis_tasks is not None else get_max_analysis_tasks()
         )
 
-        per_task = _papers_per_task_for_cap(
-            len(selected_papers), per_task_limit, task_cap
-        )
+        per_task = _papers_per_task_for_cap(len(selected_papers), per_task_limit, task_cap)
         groups = _chunk_papers(selected_papers, per_task)
 
     tasks: list[AnalysisTask] = []

@@ -9,11 +9,31 @@ from __future__ import annotations
 
 import logging
 import os
+from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any, Iterator
+from typing import Any
 
 import httpx
 from langgraph.types import Overwrite
+
+from maya.conductor.research_settings import get_deep_search_refs_per_paper
+from maya.config import (
+    get_deep_search_max_parents,
+    get_deep_search_max_tasks,
+    get_deep_search_ref_search_limit,
+    get_mcp_tool_search,
+)
+from maya.teams.research.mcp.search import build_mcp_args_for_search
+from maya.teams.research.references.semantic_scholar_refs import fetch_references
+from maya.teams.research.schemas.types import (
+    RqFacet,
+    ScoredPaper,
+    SearchTask,
+    Tag,
+    Team1State,
+)
+from maya.teams.research.search_keywords import extract_search_keywords
+from maya.teams.research.text_markup import strip_title_markup
 
 logger = logging.getLogger(__name__)
 
@@ -50,25 +70,6 @@ def _bounded_s2_env_when_keyless() -> Iterator[None]:
             else:
                 os.environ[key] = value
 
-from maya.conductor.research_settings import get_deep_search_refs_per_paper
-from maya.config import (
-    get_deep_search_max_parents,
-    get_deep_search_max_tasks,
-    get_deep_search_ref_search_limit,
-    get_mcp_tool_search,
-)
-from maya.teams.research.mcp.search import build_mcp_args_for_search
-from maya.teams.research.references.semantic_scholar_refs import fetch_references
-from maya.teams.research.text_markup import strip_title_markup
-from maya.teams.research.search_keywords import extract_search_keywords
-from maya.teams.research.schemas.types import (
-    PaperCandidate,
-    RqFacet,
-    ScoredPaper,
-    SearchTask,
-    Tag,
-    Team1State,
-)
 
 _REVIEW_MARKERS = (
     "systematic",
@@ -296,9 +297,7 @@ def collect_reference_search_tasks(
                 continue
             raise
         filtered_refs = [
-            ref
-            for ref in refs
-            if _ref_relevant_for_deep_search(ref, user_prompt, terms)
+            ref for ref in refs if _ref_relevant_for_deep_search(ref, user_prompt, terms)
         ]
         sorted_refs = sorted(filtered_refs, key=_ref_priority, reverse=True)
         parent_tasks = 0

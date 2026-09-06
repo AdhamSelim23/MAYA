@@ -11,14 +11,14 @@ from typing import Any
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from maya.config import get_scorer_abstract_chars, get_scorer_batch_size
+from maya.llm_budget import is_context_length_error, json_dumps_compact
 from maya.teams.research.agents._llm_json import (
     invoke_json_with_retry,
     make_chat_model,
     usage_patch,
 )
-from maya.teams.research.progress_hooks import emit_scorer_batch
-from maya.llm_budget import is_context_length_error, json_dumps_compact
 from maya.teams.research.grader_policy import cap_relevance_score, normalize_rq_facets
+from maya.teams.research.progress_hooks import emit_scorer_batch
 from maya.teams.research.schemas.types import (
     ExtractionScheme,
     GradedPaper,
@@ -48,8 +48,8 @@ SCORER_SYSTEM = SystemMessage(
         "failed_facets, reason) from an upstream relevance check. Treat it as a "
         "prior: reward matched_facets and be skeptical on failed_facets, but "
         "score from the abstract — do not blindly copy the grader.\n"
-        "- A \"peripheral\" grader_tier signals background/adjacent relevance; "
-        "such papers should usually score lower than \"core\" ones.\n"
+        '- A "peripheral" grader_tier signals background/adjacent relevance; '
+        'such papers should usually score lower than "core" ones.\n'
         "- tag_ids: subset of provided tag ids that apply.\n"
         "- extracted: one key per extraction scheme field; null if not in abstract.\n"
         "- Do not invent DOI, title, or year.\n"
@@ -229,9 +229,7 @@ def _score_batch_with_split(
             [
                 SCORER_SYSTEM,
                 HumanMessage(
-                    content=_scoring_payload(
-                        batch, relevance_form, tags, extraction_scheme
-                    )
+                    content=_scoring_payload(batch, relevance_form, tags, extraction_scheme)
                 ),
             ],
             agent_id="scorer",

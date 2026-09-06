@@ -6,27 +6,24 @@ from __future__ import annotations
 
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any
 
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.types import Command
 
+from maya import config
 from maya.conductor.macro_plan import (
     apply_team1_to_macro_plan,
     build_macro_plan,
     mark_step_status,
     should_run_team2,
 )
-from maya import config
 from maya.conductor.memory_steps import run_memory_retrieve, run_memory_store
-from maya.conductor.schemas.types import ConductorInterrupt, ConductorState
-from maya.llm_usage import (
-    TeamId,
-    empty_token_usage_summary,
-    merge_token_usage_summaries,
-    token_usage_from_graph_result,
-)
+from maya.conductor.progress import ProgressTracker, iter_stream_node_updates
+from maya.conductor.research_settings import get_deep_search_refs_per_paper
+from maya.conductor.schemas.types import ConductorInterrupt, ConductorState, RunProgress
 from maya.conductor.summarize import build_memory_preview, build_run_summary
 from maya.conductor.validation import (
     require_pending_interrupt,
@@ -34,24 +31,26 @@ from maya.conductor.validation import (
     validate_resume_matches_interrupt,
     validate_user_prompt,
 )
+from maya.llm_usage import (
+    TeamId,
+    empty_token_usage_summary,
+    merge_token_usage_summaries,
+    token_usage_from_graph_result,
+)
 from maya.memory.retrieve import retrieve_memory
 from maya.memory.schemas.types import MemoryContext, StoreMemoryResult
 from maya.memory.store import store_memory
 from maya.teams.research.cli_io import extract_interrupt_value
-from maya.conductor.progress import ProgressTracker, iter_stream_node_updates
-from maya.conductor.research_settings import get_deep_search_refs_per_paper
+from maya.teams.research.graph.build import build_team1_bundle, build_team1_graph
 from maya.teams.research.progress_hooks import (
     set_grader_batch_callback,
     set_scorer_batch_callback,
 )
-from maya.conductor.schemas.types import RunProgress
-from maya.teams.research.graph.build import build_team1_bundle, build_team1_graph
 from maya.teams.research.schemas.types import ResearchReport
 from maya.teams.results.agents.results_manager import build_skipped_results_report
 from maya.teams.results.graph.build import build_team2_bundle, build_team2_graph
 from maya.teams.results.schemas.types import ResultsReport
 from maya.teams.results.validation import should_skip_team2_setup
-
 
 ProgressCallback = Callable[[RunProgress], None]
 
@@ -99,7 +98,13 @@ def team_checkpoint_id(thread_id: str, team: str) -> str:
 
 
 def _graph_config(checkpoint_id: str) -> dict[str, Any]:
-    return {"configurable": {"thread_id": checkpoint_id}}
+    from maya.conductor.credential_context import CONFIG_KEY, active_cred_id_for_graph
+
+    configurable: dict[str, Any] = {"thread_id": checkpoint_id}
+    cred_id = active_cred_id_for_graph()
+    if cred_id:
+        configurable[CONFIG_KEY] = cred_id
+    return {"configurable": configurable}
 
 
 def _register_run(thread_id: str, handles: _RunHandles) -> None:
@@ -423,10 +428,9 @@ def _stream_graph(
             subgraphs=True,
         ):
             for node, update in iter_stream_node_updates(chunk):
-                node_team = team if node not in ("setup", "execute") else team
                 if node in ("setup", "execute"):
                     continue
-                tracker.apply_node(node_team, node, update)
+                tracker.apply_node(team, node, update)
                 _emit_progress(deps, tracker)
     finally:
         set_grader_batch_callback(None)
@@ -554,9 +558,7 @@ def _run_team2_until_blocked(
     deps: OrchestratorDeps | None = None,
 ) -> ConductorState:
     plan = mark_step_status(state["macro_plan"], "team2_results", "running")
-    state = _stamp_team2_start(
-        {**state, "phase": "team2", "macro_plan": plan}
-    )
+    state = _stamp_team2_start({**state, "phase": "team2", "macro_plan": plan})
 
     result = _invoke_team2(
         state,
@@ -613,13 +615,11 @@ def _make_handles(
     cp = deps.checkpointer_factory()
     team1_full, team1_setup, team1_execute = deps.build_team1_bundle(checkpointer=cp)
     team1_config = _graph_config(
-        (state or {}).get("team1_checkpoint_id")
-        or team_checkpoint_id(thread_id, "team1")
+        (state or {}).get("team1_checkpoint_id") or team_checkpoint_id(thread_id, "team1")
     )
     team2_full, team2_setup, team2_execute = deps.build_team2_bundle(checkpointer=cp)
     team2_config = _graph_config(
-        (state or {}).get("team2_checkpoint_id")
-        or team_checkpoint_id(thread_id, "team2")
+        (state or {}).get("team2_checkpoint_id") or team_checkpoint_id(thread_id, "team2")
     )
     return _RunHandles(
         checkpointer=cp,
@@ -705,7 +705,7 @@ def start_run(
                 },
             }
         return _run_team1_until_blocked(state, handles, deps=d)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         return _fail_run(state, str(exc))
 
 
@@ -730,7 +730,7 @@ def resume_run(
     if kind == "g_confirm":
         try:
             return _handle_g_confirm_resume(state, payload, store_fn=d.store_memory)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return _fail_run(state, str(exc))
 
     try:
@@ -747,9 +747,7 @@ def resume_run(
 
     try:
         if kind in ("g1", "g2"):
-            result = _invoke_team1(
-                state, handles, Command(resume=payload), deps=d
-            )
+            result = _invoke_team1(state, handles, Command(resume=payload), deps=d)
             cleared = {**state, "pending_interrupt": None}
             cleared = _with_team_token_usage(cleared, result, team="team1")
             interrupt = _interrupt_from_result(result, team="team1")
@@ -765,9 +763,7 @@ def resume_run(
             if report is None:
                 return _fail_run(state, "missing research_report for G3 resume")
             state = _stamp_team2_start({**state, "phase": "team2"})
-            result = _invoke_team2(
-                state, handles, Command(resume=payload), deps=d
-            )
+            result = _invoke_team2(state, handles, Command(resume=payload), deps=d)
             cleared = {**state, "pending_interrupt": None}
             cleared = _with_team_token_usage(cleared, result, team="team2")
             interrupt = _interrupt_from_result(result, team="team2")
@@ -778,5 +774,5 @@ def resume_run(
             return _after_teams_complete(cleared)
 
         return _fail_run(state, f"unsupported interrupt kind: {kind}")
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         return _fail_run(state, str(exc))

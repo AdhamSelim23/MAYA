@@ -107,7 +107,7 @@ class GradeTask(TypedDict):
 
     task_id: str
     worker_index: int
-    candidates: list["PaperCandidate"]
+    candidates: list[PaperCandidate]
     paper_count: int
 
 
@@ -116,7 +116,7 @@ class ScoreTask(TypedDict):
 
     task_id: str
     worker_index: int
-    graded_kept: list["GradedPaper"]
+    graded_kept: list[GradedPaper]
     paper_count: int
 
 

@@ -12,7 +12,6 @@ from maya.teams.research.schemas.types import (
     G1ResumePayload,
     G2ResumePayload,
     PromptVariant,
-    RelevanceForm,
     Team1Phase,
     derive_selected_variants,
 )
@@ -47,9 +46,7 @@ def validate_extraction_scheme(scheme: ExtractionScheme) -> None:
         if field_type == "enum":
             enum_values = field.get("enum_values")
             if not enum_values:
-                raise ValueError(
-                    f"enum field '{key}' must include non-empty enum_values"
-                )
+                raise ValueError(f"enum field '{key}' must include non-empty enum_values")
 
 
 def normalize_prompt_variants(raw: object) -> list[PromptVariant]:
@@ -145,9 +142,7 @@ def validate_g2_resume(payload: G2ResumePayload) -> None:
 
     total_weight = sum(c.get("weight", 0.0) for c in criteria)
     if abs(total_weight - 1.0) > _WEIGHT_SUM_TOLERANCE:
-        raise ValueError(
-            f"relevance criterion weights must sum to 1.0 (got {total_weight:.4f})"
-        )
+        raise ValueError(f"relevance criterion weights must sum to 1.0 (got {total_weight:.4f})")
 
     seen_ids: set[str] = set()
     for criterion in criteria:
@@ -167,8 +162,7 @@ def validate_search_task_limit(limit: int) -> None:
         raise ValueError("search task limit must be at least 1")
     if limit > max_allowed:
         raise ValueError(
-            f"search task limit {limit} exceeds max {max_allowed} "
-            f"(MAYA_MAX_RESULTS_PER_TASK)"
+            f"search task limit {limit} exceeds max {max_allowed} (MAYA_MAX_RESULTS_PER_TASK)"
         )
 
 

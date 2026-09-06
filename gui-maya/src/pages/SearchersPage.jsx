@@ -1,12 +1,12 @@
-import { useEffect, useRef } from "react";
-import ContentPanel from "../components/layout/ContentPanel.jsx";
-import { HeaderBrand, ContinueFooter } from "../components/layout/SessionMeta.jsx";
-import ProgressBar from "../components/run/ProgressBar.jsx";
-import SearchMissionsPanel from "../components/run/SearchMissionsPanel.jsx";
-import SearchStopwatch from "../components/run/SearchStopwatch.jsx";
-import { describePhase } from "../utils/phaseLabel.js";
-import { getGraderProgress, getScorerProgress } from "../utils/runProgress.js";
-import { PLAN_STEP_LABELS } from "../constants.js";
+import { useEffect, useRef } from 'react';
+import ContentPanel from '../components/layout/ContentPanel.jsx';
+import { HeaderBrand, ContinueFooter } from '../components/layout/SessionMeta.jsx';
+import ProgressBar from '../components/run/ProgressBar.jsx';
+import SearchMissionsPanel from '../components/run/SearchMissionsPanel.jsx';
+import SearchStopwatch from '../components/run/SearchStopwatch.jsx';
+import { describePhase } from '../utils/phaseLabel.js';
+import { getGraderProgress, getScorerProgress } from '../utils/runProgress.js';
+import { PLAN_STEP_LABELS } from '../constants.js';
 
 function SummaryStat({ label, value, hint }) {
   return (
@@ -36,14 +36,13 @@ export default function SearchersPage({
   const searchPlanned = p.search_tasks_planned ?? searchers;
   const papersRetrieved = p.papers_retrieved ?? 0;
   const papersAfterDedupe = p.papers_after_dedupe ?? 0;
-  const searchComplete =
-    searchPlanned > 0 && searchDone >= searchPlanned && papersAfterDedupe > 0;
+  const searchComplete = searchPlanned > 0 && searchDone >= searchPlanned && papersAfterDedupe > 0;
 
   const graderCount = p.grader_count ?? 0;
   const showGraderBar =
     (p.grader_batches_total ?? 0) > 0 ||
     graderCount > 0 ||
-    p.agent_id === "grader" ||
+    p.agent_id === 'grader' ||
     (p.papers_graded_kept ?? 0) > 0;
 
   const graderProgress = getGraderProgress(p);
@@ -52,11 +51,11 @@ export default function SearchersPage({
   const showScoringBar =
     (p.scorer_batches_total ?? 0) > 0 ||
     (p.scorer_count ?? 0) > 0 ||
-    p.agent_id === "scorer" ||
+    p.agent_id === 'scorer' ||
     (p.papers_scored ?? 0) > 0;
 
   const steps = macroPlan?.steps || [];
-  const badge = jobRunning ? "Searching" : "Research";
+  const badge = jobRunning ? 'Searching' : 'Research';
 
   const gradingRef = useRef(null);
   const scoringRef = useRef(null);
@@ -67,7 +66,7 @@ export default function SearchersPage({
     if (tutorialMode || !showGraderBar || hasScrolledToGrading.current) return;
     hasScrolledToGrading.current = true;
     requestAnimationFrame(() => {
-      gradingRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      gradingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   }, [showGraderBar, tutorialMode]);
 
@@ -75,7 +74,7 @@ export default function SearchersPage({
     if (tutorialMode || !showScoringBar || hasScrolledToScoring.current) return;
     hasScrolledToScoring.current = true;
     requestAnimationFrame(() => {
-      scoringRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      scoringRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   }, [showScoringBar, tutorialMode]);
 
@@ -96,7 +95,7 @@ export default function SearchersPage({
             <div className="maya-run-plan-strip">
               {steps.map((step) => (
                 <div key={step.step_id} className="maya-run-plan-chip">
-                  <span className={`maya-plan-dot ${step.status || "pending"}`} />
+                  <span className={`maya-plan-dot ${step.status || 'pending'}`} />
                   <span>{PLAN_STEP_LABELS[step.step_id] || step.step_id}</span>
                 </div>
               ))}
@@ -113,24 +112,24 @@ export default function SearchersPage({
               value={searchers}
               hint={
                 searchPlanned > 0
-                  ? `${searchDone} of ${searchPlanned} task${searchPlanned !== 1 ? "s" : ""} done`
+                  ? `${searchDone} of ${searchPlanned} task${searchPlanned !== 1 ? 's' : ''} done`
                   : null
               }
             />
             <SummaryStat
               label="Papers found"
               value={papersRetrieved}
-              hint={searchComplete ? "Before deduplication" : "Across all searchers"}
+              hint={searchComplete ? 'Before deduplication' : 'Across all searchers'}
             />
             <SummaryStat
               label="After dedupe"
-              value={papersAfterDedupe > 0 || searchComplete ? papersAfterDedupe : "—"}
+              value={papersAfterDedupe > 0 || searchComplete ? papersAfterDedupe : '—'}
               hint={
                 papersAfterDedupe > 0
-                  ? "Unique candidates"
+                  ? 'Unique candidates'
                   : searchDone > 0
-                    ? "Deduplicating…"
-                    : "Available after merge"
+                    ? 'Deduplicating…'
+                    : 'Available after merge'
               }
             />
           </div>
@@ -147,18 +146,22 @@ export default function SearchersPage({
           {missions.length > 0 ? (
             <SearchMissionsPanel
               missions={missions}
-              tutorialTarget={tutorialMode ? "search-missions" : undefined}
+              tutorialTarget={tutorialMode ? 'search-missions' : undefined}
             />
           ) : null}
 
           {showGraderBar ? (
-            <div ref={gradingRef} className="maya-searchers-grading" data-tutorial="grader-progress">
+            <div
+              ref={gradingRef}
+              className="maya-searchers-grading"
+              data-tutorial="grader-progress"
+            >
               <h3 className="maya-searchers-section-title">Grading</h3>
               <div className="maya-searchers-summary maya-searchers-summary--compact">
-                <SummaryStat label="Grader agents" value={graderCount || "—"} />
+                <SummaryStat label="Grader agents" value={graderCount || '—'} />
                 <SummaryStat
                   label="Kept after grading"
-                  value={(p.papers_graded_kept ?? 0) > 0 ? p.papers_graded_kept : "—"}
+                  value={(p.papers_graded_kept ?? 0) > 0 ? p.papers_graded_kept : '—'}
                 />
               </div>
               <ProgressBar
@@ -172,7 +175,11 @@ export default function SearchersPage({
           ) : null}
 
           {showScoringBar ? (
-            <div ref={scoringRef} className="maya-searchers-scoring" data-tutorial="scorer-progress">
+            <div
+              ref={scoringRef}
+              className="maya-searchers-scoring"
+              data-tutorial="scorer-progress"
+            >
               <h3 className="maya-searchers-section-title">Scoring</h3>
               <div className="maya-searchers-summary maya-searchers-summary--compact">
                 <SummaryStat label="Scorer agents" value={p.scorer_count ?? 0} />

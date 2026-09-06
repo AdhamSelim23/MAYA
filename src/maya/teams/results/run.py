@@ -112,9 +112,7 @@ def _collect_g3_resume(interrupt_value: dict[str, Any]) -> G3ResumePayload:
             f"(score={paper.get('relevance_score')})"
         )
 
-    default_ids = ",".join(
-        p["candidate"]["candidate_id"] for p in offered[: min(3, len(offered))]
-    )
+    default_ids = ",".join(p["candidate"]["candidate_id"] for p in offered[: min(3, len(offered))])
     selected_raw = prompt_line(
         "Candidate ids to analyze (comma-separated)",
         default=default_ids,

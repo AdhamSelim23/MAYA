@@ -20,9 +20,7 @@ from maya_papers_mcp.normalize import maya_paper_record, normalize_doi
 from maya_papers_mcp.rate_limit import bump_semantic_scholar_cooldown, semantic_scholar_rate_slot
 from maya_papers_mcp.settings import provider_config
 
-_SEARCH_FIELDS = (
-    "paperId,title,abstract,year,authors,externalIds,url,openAccessPdf"
-)
+_SEARCH_FIELDS = "paperId,title,abstract,year,authors,externalIds,url,openAccessPdf"
 _REF_FIELDS = (
     "contexts,isInfluential,"
     "citedPaper.title,citedPaper.year,citedPaper.authors,"

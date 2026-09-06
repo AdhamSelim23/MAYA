@@ -7,10 +7,10 @@
  * Dark theme:   :root[data-theme="dark"]
  */
 
-:root[data-theme="light"] {
+:root[data-theme='light'] {
   /* Page */
-  --maya-bg: #EFEFEF;
-  --maya-sidebar-bg: #DBDBDB;
+  --maya-bg: #efefef;
+  --maya-sidebar-bg: #dbdbdb;
   --maya-text: #111111;
   --maya-text-muted: #555555;
 
@@ -89,10 +89,10 @@
   --maya-tutorial-badge-border: rgba(180, 140, 0, 0.45);
 }
 
-:root[data-theme="dark"] {
+:root[data-theme='dark'] {
   /* Page — matched to Main_Page_Dark.png */
-  --maya-bg: #111F35;
-  --maya-sidebar-bg: #08152A;
+  --maya-bg: #111f35;
+  --maya-sidebar-bg: #08152a;
   --maya-text: #ffffff;
   --maya-text-muted: #c5cdd9;
 

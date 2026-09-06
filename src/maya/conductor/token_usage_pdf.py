@@ -4,15 +4,15 @@ Build a PDF report for run token usage (prompt, settings, per-agent table).
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from maya.conductor.run_report_pdf import _PdfWriter, _safe_text, _wrap_line
-from maya.conductor.schemas.types import ConductorState
 from maya.conductor.run_timing import (
     format_elapsed_minutes_seconds,
     resolve_search_elapsed_sec,
 )
+from maya.conductor.schemas.types import ConductorState
 from maya.llm_usage import format_agent_token_source, format_run_token_source
 
 
@@ -56,7 +56,7 @@ def build_token_usage_pdf(state: ConductorState | dict[str, Any]) -> bytes:
     usage = state.get("token_usage") or {}
     by_agent = list(usage.get("by_agent") or [])
 
-    generated = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    generated = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
     thread_id = _safe_text(state.get("thread_id") or "")
     run_id = _safe_text(state.get("run_id") or "")
 
@@ -85,9 +85,7 @@ def build_token_usage_pdf(state: ConductorState | dict[str, Any]) -> bytes:
     writer.paragraph(
         f"Search timer: {format_elapsed_minutes_seconds(resolve_search_elapsed_sec(state))}"
     )
-    writer.paragraph(
-        f"Results team time: {format_elapsed_minutes_seconds(results_elapsed)}"
-    )
+    writer.paragraph(f"Results team time: {format_elapsed_minutes_seconds(results_elapsed)}")
 
     writer.blank(8)
     writer.subheading("Token usage by agent")

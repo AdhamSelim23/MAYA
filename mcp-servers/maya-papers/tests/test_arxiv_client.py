@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from maya_papers_mcp.arxiv_client import (
     ARXIV_SEARCH_BATCH_SIZE,
     build_arxiv_search_query,

@@ -1,6 +1,6 @@
-import ContentPanel from "../components/layout/ContentPanel.jsx";
-import { HeaderBrand, ContinueFooter } from "../components/layout/SessionMeta.jsx";
-import { describePhase, phaseLoadingTitle } from "../utils/phaseLabel.js";
+import ContentPanel from '../components/layout/ContentPanel.jsx';
+import { HeaderBrand, ContinueFooter } from '../components/layout/SessionMeta.jsx';
+import { describePhase, phaseLoadingTitle } from '../utils/phaseLabel.js';
 
 export default function PhaseLoadingPage({
   response,
@@ -21,9 +21,7 @@ export default function PhaseLoadingPage({
           <div className="maya-phase-loading" data-tutorial="phase-loading">
             <div className="maya-spinner" />
             <strong>{detail}</strong>
-            <p className="maya-hint">
-              The next step will appear automatically when ready.
-            </p>
+            <p className="maya-hint">The next step will appear automatically when ready.</p>
           </div>
         </ContentPanel>
         <ContinueFooter

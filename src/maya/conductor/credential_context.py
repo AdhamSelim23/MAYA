@@ -1,15 +1,27 @@
 """
 Per-run credential scope for multi-user public deployments.
 
-When credentials are client-only, each Conductor session applies its own LLM/MCP
-settings to the process environment only for the duration of that background job.
+Public/client mode registers credentials in ``run_credentials`` and binds them
+for the job (ContextVar). The orchestrator copies ``maya_cred_id`` into LangGraph
+``configurable`` so parallel graph workers resolve the same visitor keys without
+sharing process ``os.environ``.
 """
 
 from __future__ import annotations
 
 import os
+import threading
+from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
+
+from maya.conductor.run_credentials import (
+    CONFIG_KEY,
+    bind_run_credentials,
+    get_active_cred_id,
+)
+
+_CREDENTIAL_ENV_LOCK = threading.RLock()
 
 _CREDENTIAL_ENV_KEYS = (
     "OPENAI_MODEL",
@@ -44,14 +56,7 @@ def _restore_env(saved: dict[str, str | None]) -> None:
 
 
 def _reset_shared_mcp_session() -> None:
-    """
-    Close the persistent MCP stdio session so the next job uses fresh credentials.
-
-    The session and its subprocess transport are owned by the dedicated research
-    event loop, so the close MUST run on that same loop. Running it on any other
-    loop (e.g. ``asyncio.run``) hangs forever on the subprocess streams, which
-    would prevent the finished job from ever setting ``job_running=False``.
-    """
+    """Close the persistent MCP stdio session (must run on the research loop)."""
 
     try:
         from maya.teams.research.mcp.client import (
@@ -60,7 +65,7 @@ def _reset_shared_mcp_session() -> None:
         )
 
         run_on_research_loop(reset_persistent_mcp_session())
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
 
 
@@ -75,37 +80,51 @@ def _env_credentials_context(
         yield
         return
 
-    saved = _snapshot_env()
-    try:
-        if llm_settings:
-            from maya.conductor.llm_settings import apply_llm_settings_to_env
+    with _CREDENTIAL_ENV_LOCK:
+        saved = _snapshot_env()
+        try:
+            if llm_settings:
+                from maya.conductor.llm_settings import apply_llm_settings_to_env
 
-            apply_llm_settings_to_env(llm_settings)
-        if mcp_settings:
-            from maya.conductor.mcp_settings import apply_mcp_settings_to_env
+                apply_llm_settings_to_env(llm_settings)
+            if mcp_settings:
+                from maya.conductor.mcp_settings import apply_mcp_settings_to_env
 
-            apply_mcp_settings_to_env(mcp_settings)
-        yield
-    finally:
-        _restore_env(saved)
+                apply_mcp_settings_to_env(mcp_settings)
+            yield
+        finally:
+            _restore_env(saved)
 
 
 @contextmanager
 def session_credentials_context(
     llm_settings: dict[str, Any] | None,
     mcp_settings: dict[str, Any] | None,
-):
+    research_settings: dict[str, Any] | None = None,
+) -> Iterator[str | None]:
     """
-    Apply session credentials for one Conductor job, then restore prior env.
+    Bind per-run credentials for one Conductor job.
 
-    Also resets the shared MCP subprocess session afterwards so the next job
-    picks up fresh credentials. The reset runs on the research loop that owns
-    the subprocess (see ``_reset_shared_mcp_session``).
+    Yields ``cred_id`` in public/client mode (attach to LangGraph configurable).
+    Yields ``None`` in local/shared-env mode.
     """
+
+    from maya import config
+    from maya.conductor.research_settings import research_settings_override
+
+    if config.client_credentials_only() and (llm_settings or mcp_settings or research_settings):
+        try:
+            with bind_run_credentials(llm_settings, mcp_settings, research_settings) as cred_id:
+                with research_settings_override(research_settings):
+                    yield cred_id
+        finally:
+            _reset_shared_mcp_session()
+        return
 
     try:
-        with _env_credentials_context(llm_settings, mcp_settings):
-            yield
+        with research_settings_override(research_settings):
+            with _env_credentials_context(llm_settings, mcp_settings):
+                yield None
     finally:
         _reset_shared_mcp_session()
 
@@ -117,13 +136,28 @@ def temporary_credentials_context(
 ):
     """
     Apply credentials briefly (e.g. a connection test) without persisting them.
-
-    Unlike ``session_credentials_context`` this does NOT reset the shared MCP
-    session: a connection test only uses direct HTTP clients (never the stdio
-    subprocess), and resetting it from a request worker thread can hang on the
-    subprocess streams that another thread/loop owns — which previously froze
-    the "Testing connection…" save for both LLM and MCP settings.
     """
+
+    from maya import config
+
+    if config.client_credentials_only() and (llm_settings or mcp_settings):
+        with bind_run_credentials(llm_settings, mcp_settings, None):
+            yield
+        return
 
     with _env_credentials_context(llm_settings, mcp_settings):
         yield
+
+
+def active_cred_id_for_graph() -> str | None:
+    """Cred id to attach on LangGraph ``configurable``."""
+
+    return get_active_cred_id()
+
+
+__all__ = [
+    "CONFIG_KEY",
+    "active_cred_id_for_graph",
+    "session_credentials_context",
+    "temporary_credentials_context",
+]

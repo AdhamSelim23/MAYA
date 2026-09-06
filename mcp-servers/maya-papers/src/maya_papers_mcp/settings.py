@@ -100,9 +100,7 @@ def active_source_id() -> str:
         return "openalex"
 
     enabled = [
-        pid
-        for pid, cfg in providers.items()
-        if isinstance(cfg, dict) and cfg.get("enabled")
+        pid for pid, cfg in providers.items() if isinstance(cfg, dict) and cfg.get("enabled")
     ]
     if enabled:
         return enabled[0]

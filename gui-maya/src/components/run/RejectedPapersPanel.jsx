@@ -1,5 +1,5 @@
-import PaperLinks from "./PaperLinks.jsx";
-import { entryToScoredPaper } from "../../utils/paperLinks.js";
+import PaperLinks from './PaperLinks.jsx';
+import { entryToScoredPaper } from '../../utils/paperLinks.js';
 
 export default function RejectedPapersPanel({
   rejectedEntries = [],
@@ -8,17 +8,15 @@ export default function RejectedPapersPanel({
   onAccept,
   onUnaccept,
   readOnly = false,
-  title = "Rejected papers",
+  title = 'Rejected papers',
 }) {
   if (!rejectedEntries.length) {
     return null;
   }
 
-  const pending = rejectedEntries.filter(
-    (e) => !reinstatedIds.includes(e.candidate?.candidate_id),
-  );
+  const pending = rejectedEntries.filter((e) => !reinstatedIds.includes(e.candidate?.candidate_id));
   const reinstated = rejectedEntries.filter((e) =>
-    reinstatedIds.includes(e.candidate?.candidate_id),
+    reinstatedIds.includes(e.candidate?.candidate_id)
   );
 
   return (
@@ -42,7 +40,7 @@ export default function RejectedPapersPanel({
                     className="maya-paper-links-compact"
                   />
                   <p className="maya-rejected-reason">
-                    <strong>Reason:</strong> {entry.grader_reason || "—"}
+                    <strong>Reason:</strong> {entry.grader_reason || '—'}
                   </p>
                 </div>
                 {!readOnly && onAccept ? (
@@ -67,14 +65,17 @@ export default function RejectedPapersPanel({
             {reinstated.map((entry) => {
               const c = entry.candidate || {};
               return (
-                <li key={c.candidate_id} className="maya-rejected-paper-item maya-rejected-paper-item--reinstated">
+                <li
+                  key={c.candidate_id}
+                  className="maya-rejected-paper-item maya-rejected-paper-item--reinstated"
+                >
                   <div className="maya-rejected-paper-main">
                     <strong>{c.title || c.candidate_id}</strong>
                     <PaperLinks
-                    candidate={c}
-                    activeSource={activeSource}
-                    className="maya-paper-links-compact"
-                  />
+                      candidate={c}
+                      activeSource={activeSource}
+                      className="maya-paper-links-compact"
+                    />
                   </div>
                   {!readOnly && onUnaccept ? (
                     <button

@@ -12,10 +12,10 @@ import asyncio
 import json
 import os
 import threading
+from collections.abc import AsyncIterator, Coroutine
 from contextlib import asynccontextmanager
 from datetime import timedelta
-from collections.abc import Coroutine
-from typing import Any, AsyncIterator, TypeVar
+from typing import Any, TypeVar
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -29,6 +29,8 @@ _MCP_CALL_LOCK = threading.Lock()
 _LOOP: asyncio.AbstractEventLoop | None = None
 _LOOP_LOCK = threading.Lock()
 _RESEARCH_LOOP_RUN_LOCK = threading.Lock()
+# Captured on the caller thread before hopping onto the research loop.
+_RESEARCH_LOOP_CRED_ID: str | None = None
 
 _T = TypeVar("_T")
 
@@ -36,6 +38,7 @@ _T = TypeVar("_T")
 _stdio_cm: Any = None
 _session_cm: Any = None
 _persistent_session: ClientSession | None = None
+_persistent_session_cred_id: str | None = None
 
 
 class McpNotConfiguredError(RuntimeError):
@@ -71,30 +74,69 @@ def run_on_research_loop(coro: Coroutine[Any, Any, _T]) -> _T:
     Run a coroutine on the dedicated research MCP loop.
 
     Serialized across threads so parallel LangGraph nodes do not call
-    ``run_until_complete`` on the same loop concurrently.
+    ``run_until_complete`` on the same loop concurrently. Captures the caller's
+    active ``cred_id`` so the MCP subprocess uses that visitor's keys.
     """
 
+    global _RESEARCH_LOOP_CRED_ID
+    from maya.conductor.run_credentials import get_active_cred_id
+
     with _RESEARCH_LOOP_RUN_LOCK:
-        loop = get_research_mcp_loop()
-        return loop.run_until_complete(coro)
+        previous = _RESEARCH_LOOP_CRED_ID
+        _RESEARCH_LOOP_CRED_ID = get_active_cred_id()
+        try:
+            loop = get_research_mcp_loop()
+            return loop.run_until_complete(coro)
+        finally:
+            _RESEARCH_LOOP_CRED_ID = previous
 
 
 def mcp_subprocess_env() -> dict[str, str]:
     """
     Environment for the spawned MCP subprocess.
 
-    The MCP SDK uses only a minimal default environment when ``env`` is ``None``,
-    which drops Maya config vars (``UNPAYWALL_EMAIL``, ``OPENALEX_MAILTO``,
-    ``SEMANTIC_SCHOLAR_API_KEY``, …) that ``apply_mcp_settings_to_env`` set on the
-    parent process. Merge the full parent environment so the server inherits them.
+    Starts from the MCP SDK default env, merges non-secret parent env, then
+    overlays the active per-run MCP settings (visitor Unpaywall / provider keys)
+    so concurrent users do not inherit each other's secrets from ``os.environ``.
     """
 
     try:
         from mcp.client.stdio import get_default_environment
 
         env = dict(get_default_environment())
-    except Exception:  # noqa: BLE001
+    except Exception:
         env = {}
+
+    # Inherit PATH and non-credential Maya config from the parent process.
+    skip = {
+        "OPENAI_API_KEY",
+        "UNPAYWALL_EMAIL",
+        "SEMANTIC_SCHOLAR_API_KEY",
+        "OPENALEX_API_KEY",
+        "OPENALEX_MAILTO",
+        "MAYA_PAPERS_SETTINGS_PATH",
+        "MAYA_PAPERS_SEARCH_SOURCES",
+    }
+    for key, value in os.environ.items():
+        if value is None or key in skip:
+            continue
+        env[key] = value
+
+    try:
+        from maya.conductor.mcp_settings import mcp_settings_env_overlay
+        from maya.conductor.run_credentials import get_active_cred_id, get_bundle
+
+        cred_id = (
+            _RESEARCH_LOOP_CRED_ID if _RESEARCH_LOOP_CRED_ID is not None else get_active_cred_id()
+        )
+        bundle = get_bundle(cred_id)
+        if bundle and bundle.mcp_settings:
+            env.update(mcp_settings_env_overlay(bundle.mcp_settings))
+            return env
+    except Exception:
+        pass
+
+    # Fallback: parent process env (local / non-client mode).
     env.update({k: v for k, v in os.environ.items() if v is not None})
     return env
 
@@ -132,32 +174,41 @@ def _session_broken(exc: BaseException) -> bool:
 async def reset_persistent_mcp_session() -> None:
     """Close the reused MCP session (tests or recovery after transport errors)."""
 
-    global _stdio_cm, _session_cm, _persistent_session
+    global _stdio_cm, _session_cm, _persistent_session, _persistent_session_cred_id
     if _session_cm is not None:
         try:
             await _session_cm.__aexit__(None, None, None)
-        except Exception:  # noqa: BLE001
+        except Exception:
             pass
     if _stdio_cm is not None:
         try:
             await _stdio_cm.__aexit__(None, None, None)
-        except Exception:  # noqa: BLE001
+        except Exception:
             pass
     _stdio_cm = None
     _session_cm = None
     _persistent_session = None
+    _persistent_session_cred_id = None
 
 
 async def _acquire_persistent_session() -> ClientSession:
-    global _stdio_cm, _session_cm, _persistent_session
-    if _persistent_session is not None:
+    global _stdio_cm, _session_cm, _persistent_session, _persistent_session_cred_id
+
+    from maya.conductor.run_credentials import get_active_cred_id
+
+    wanted = _RESEARCH_LOOP_CRED_ID if _RESEARCH_LOOP_CRED_ID is not None else get_active_cred_id()
+    if _persistent_session is not None and _persistent_session_cred_id == wanted:
         return _persistent_session
+
+    if _persistent_session is not None:
+        await reset_persistent_mcp_session()
 
     _stdio_cm = stdio_client(_server_params())
     read_stream, write_stream = await _stdio_cm.__aenter__()
     _session_cm = ClientSession(read_stream, write_stream)
     _persistent_session = await _session_cm.__aenter__()
     await _persistent_session.initialize()
+    _persistent_session_cred_id = wanted
     return _persistent_session
 
 
@@ -236,7 +287,7 @@ async def call_tool(tool_name: str, arguments: dict[str, Any]) -> Any:
                     read_timeout_seconds=read_timeout,
                 )
                 return _payload_from_call_result(result)
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 last_exc = exc
                 if transport_attempt == 0 and _session_broken(exc):
                     await reset_persistent_mcp_session()

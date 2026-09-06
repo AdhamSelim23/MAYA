@@ -18,5 +18,21 @@ Some Python modules still mention historical filenames such as `docs/team1-resea
 
 | Setting | Public default | Effect |
 |---------|----------------|--------|
-| `MAYA_MEMORY_ENABLED=0` | yes (`render.yaml`) | No save-to-memory; client credentials only; sequential fulltext |
+| `MAYA_MEMORY_ENABLED=0` | yes (`render.yaml`) | No save-to-memory; client credentials only; sequential fulltext; wipe shared settings files on startup |
 | `MAYA_TEAM2_ENABLED=1` | yes | G3 paper analysis available |
+| `MAYA_SITE_ACCESS_CODE` | set in host secrets | Shared access gate for `/api/*` (UI login + session cookie) |
+| `MAYA_RATE_LIMIT_ENABLED` | `1` on Render | Per-IP limits on start/login/probes/API |
+
+## Ops
+
+See [runbook.md](runbook.md) for deploy dry-run, custom domain/DNS, incident playbooks (429/OOM/stuck runs), credential wipe behavior, and logging.
+
+Release notes: [CHANGELOG.md](../CHANGELOG.md).
+
+## Privacy (public mode)
+
+Visitor API keys and settings are stored in the browser only. Shared server files under `data/` for LLM/MCP/research settings are not used (and are deleted on startup). Credentials are registered per run (`maya_cred_id`) so concurrent visitors do not share keys; session owner tokens prevent run hijacking.
+
+## HTTPS and rate limits
+
+See the root [README](../README.md) sections **HTTPS** and **Rate limit defaults**. Render terminates TLS for you; self-host with Caddy/nginx in front of uvicorn.

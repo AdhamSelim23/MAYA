@@ -228,8 +228,6 @@ def get_openalex_api_key() -> str:
     try:
         from maya_papers_mcp.settings import provider_config
 
-        return _sanitize_openalex_api_key(
-            str(provider_config("openalex").get("api_key") or "")
-        )
+        return _sanitize_openalex_api_key(str(provider_config("openalex").get("api_key") or ""))
     except ImportError:
         return ""

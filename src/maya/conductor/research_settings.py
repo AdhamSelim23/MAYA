@@ -1,5 +1,8 @@
 """
 Research-team GUI settings (deep search limits, literature search mode).
+
+In public/client-credentials mode, settings are never read from or written to
+shared server disk. Callers must apply a per-job override from the browser.
 """
 
 from __future__ import annotations
@@ -7,10 +10,15 @@ from __future__ import annotations
 import json
 import os
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Literal
 
+from maya import config
+
 _SETTINGS_LOCK = threading.RLock()
+_OVERRIDE = threading.local()
 _DEFAULT_REFS_PER_PAPER = 2
 _DEFAULT_GRADER_MODE = "balanced"
 _DEFAULT_STRICT_SCORE_CUTOFF_PCT = 35
@@ -120,7 +128,45 @@ def normalize_research_settings(raw: dict[str, Any] | None) -> dict[str, Any]:
     }
 
 
+@contextmanager
+def research_settings_override(settings: dict[str, Any] | None) -> Iterator[None]:
+    """Apply per-job research settings for the current thread only."""
+
+    if not settings:
+        yield
+        return
+
+    normalized = normalize_research_settings(settings)
+    previous = getattr(_OVERRIDE, "settings", None)
+    _OVERRIDE.settings = normalized
+    try:
+        yield
+    finally:
+        _OVERRIDE.settings = previous
+
+
+def _active_research_settings() -> dict[str, Any]:
+    override = getattr(_OVERRIDE, "settings", None)
+    if isinstance(override, dict):
+        return override
+    try:
+        from maya.conductor.run_credentials import get_active_research_settings
+
+        active = get_active_research_settings()
+        if isinstance(active, dict):
+            return active
+    except Exception:
+        pass
+    # Public mode: never fall back to shared disk (would leak across visitors).
+    if config.client_credentials_only():
+        return default_research_settings()
+    return load_research_settings(create_default=False)
+
+
 def load_research_settings(*, create_default: bool = True) -> dict[str, Any]:
+    if config.client_credentials_only():
+        return default_research_settings()
+
     path = settings_path()
     with _SETTINGS_LOCK:
         if not path.is_file():
@@ -137,6 +183,10 @@ def load_research_settings(*, create_default: bool = True) -> dict[str, Any]:
 
 def save_research_settings(settings: dict[str, Any]) -> dict[str, Any]:
     normalized = normalize_research_settings(settings)
+    if config.client_credentials_only():
+        # Validate only — persistence is browser-side in public mode.
+        return normalized
+
     path = settings_path()
     with _SETTINGS_LOCK:
         _ensure_parent()
@@ -150,14 +200,16 @@ def save_research_settings(settings: dict[str, Any]) -> dict[str, Any]:
 def get_deep_search_refs_per_paper() -> int:
     """How many reference papers to collect per accepted paper (default 2)."""
 
-    return int(load_research_settings().get("deep_search_refs_per_paper") or _DEFAULT_REFS_PER_PAPER)
+    return int(
+        _active_research_settings().get("deep_search_refs_per_paper") or _DEFAULT_REFS_PER_PAPER
+    )
 
 
 def get_max_results_per_searcher() -> int:
     """Max papers each Team 1 Searcher requests from the literature database."""
 
     return int(
-        load_research_settings().get("max_results_per_searcher")
+        _active_research_settings().get("max_results_per_searcher")
         or _env_max_results_per_searcher_default()
     )
 
@@ -165,7 +217,7 @@ def get_max_results_per_searcher() -> int:
 def get_grader_mode() -> GraderModeSetting:
     """Literature search filtering mode from GUI settings."""
 
-    mode = _normalize_grader_mode(load_research_settings().get("grader_mode"))
+    mode = _normalize_grader_mode(_active_research_settings().get("grader_mode"))
     return mode  # type: ignore[return-value]
 
 
@@ -173,7 +225,7 @@ def get_strict_score_cutoff_fraction() -> float:
     """Minimum relevance score (0–1) when grader mode is strict."""
 
     pct = int(
-        load_research_settings().get("strict_score_cutoff_pct")
+        _active_research_settings().get("strict_score_cutoff_pct")
         or _DEFAULT_STRICT_SCORE_CUTOFF_PCT
     )
     return round(max(0.01, min(1.0, pct / 100.0)), 4)
@@ -199,7 +251,12 @@ def get_min_relevance_score_for_handoff() -> float:
 def research_settings_for_api(
     settings: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    data = normalize_research_settings(settings) if settings else load_research_settings()
+    if settings is not None:
+        data = normalize_research_settings(settings)
+    elif config.client_credentials_only():
+        data = default_research_settings()
+    else:
+        data = load_research_settings()
     return {
         "version": data["version"],
         "deep_search_refs_per_paper": data["deep_search_refs_per_paper"],

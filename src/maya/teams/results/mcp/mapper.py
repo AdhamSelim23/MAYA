@@ -69,9 +69,7 @@ def _section_from_dict(raw: dict[str, Any], fallback_order: int) -> PaperSection
 
     section_id_raw = _first_value(raw, _SECTION_ID_KEYS)
     section_id = (
-        str(section_id_raw).strip()
-        if section_id_raw is not None
-        else f"sec_{fallback_order}"
+        str(section_id_raw).strip() if section_id_raw is not None else f"sec_{fallback_order}"
     )
 
     title_raw = _first_value(raw, _SECTION_TITLE_KEYS)

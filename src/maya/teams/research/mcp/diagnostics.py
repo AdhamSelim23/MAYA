@@ -134,7 +134,7 @@ def build_search_diagnostic(
             from maya_papers_mcp.arxiv_client import build_arxiv_search_query
 
             arxiv_hint = build_arxiv_search_query(query_text)
-        except Exception:  # noqa: BLE001
+        except Exception:
             arxiv_hint = "(could not build arXiv query preview)"
 
     diag: McpSearchDiagnostic = {

@@ -18,9 +18,7 @@ def test_strips_focuses_on_prefix() -> None:
 
 
 def test_arxiv_query_no_focuses_term() -> None:
-    q = build_arxiv_search_query(
-        "Focuses on accuracy and LLM-generated code HumanEval MBPP"
-    )
+    q = build_arxiv_search_query("Focuses on accuracy and LLM-generated code HumanEval MBPP")
     assert "Focuses" not in q
     assert "HumanEval" in q or "MBPP" in q
 
@@ -33,17 +31,14 @@ def test_arxiv_query_uses_spaced_and_not_plus_and() -> None:
 
 
 def test_compose_prefers_benchmark_pair() -> None:
-    q = compose_arxiv_search_query(
-        ["LLM", "GPT", "GPU", "MBPP", "codex", "pass@k"]
-    )
+    q = compose_arxiv_search_query(["LLM", "GPT", "GPU", "MBPP", "codex", "pass@k"])
     assert "MBPP" in q and "codex" in q
     assert " AND " in q
 
 
 def test_harvest_benchmarks_from_long_query() -> None:
     text = (
-        "MBPP HumanEval BigCodeBench bug repair LLM GPT-4 vs Claude "
-        "Papers systematically evaluate"
+        "MBPP HumanEval BigCodeBench bug repair LLM GPT-4 vs Claude Papers systematically evaluate"
     )
     from maya_papers_mcp.query_keywords import compose_arxiv_search_query, harvest_benchmark_terms
 
@@ -73,9 +68,7 @@ def test_compose_avoids_dataset_or_flood() -> None:
 def test_harvest_topic_terms() -> None:
     from maya_papers_mcp.query_keywords import harvest_topic_terms
 
-    topics = harvest_topic_terms(
-        "LLM latency benchmark throughput quantization pruning FLOPs"
-    )
+    topics = harvest_topic_terms("LLM latency benchmark throughput quantization pruning FLOPs")
     assert "latency" in [t.lower() for t in topics]
     assert "quantization" in [t.lower() for t in topics]
 

@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
-import { downloadPaperPdf } from "../../api.js";
-import PaperLinks from "./PaperLinks.jsx";
-import { highlightAbsenceReason } from "../../utils/highlightAbsenceReason.js";
-import { fulltextAccessLabel } from "../../utils/fulltextTag.js";
+import { useMemo, useState } from 'react';
+import { downloadPaperPdf } from '../../api.js';
+import PaperLinks from './PaperLinks.jsx';
+import { highlightAbsenceReason } from '../../utils/highlightAbsenceReason.js';
+import { fulltextAccessLabel } from '../../utils/fulltextTag.js';
 
 function sectionTitleFor(sections, sectionId) {
   if (!sectionId || !sections?.length) return null;
@@ -23,9 +23,9 @@ function dedupePaperViews(paperViews) {
 
 function canDownloadPdf(paper) {
   if (!paper) return false;
-  if (paper.fulltext_access === "upload_missing") return false;
-  if (paper.fulltext_access === "user_upload") return true;
-  if (paper.fulltext_access && paper.fulltext_access !== "full_pdf") return false;
+  if (paper.fulltext_access === 'upload_missing') return false;
+  if (paper.fulltext_access === 'user_upload') return true;
+  if (paper.fulltext_access && paper.fulltext_access !== 'full_pdf') return false;
   return Boolean(paper.pdf_url);
 }
 
@@ -36,20 +36,19 @@ export default function PaperHighlightsPanel({
   tutorialMode = false,
 }) {
   const views = useMemo(() => dedupePaperViews(paperViews), [paperViews]);
-  const [selectedId, setSelectedId] = useState(views[0]?.candidate_id || "");
+  const [selectedId, setSelectedId] = useState(views[0]?.candidate_id || '');
   const [pdfBusy, setPdfBusy] = useState(false);
-  const [pdfError, setPdfError] = useState("");
+  const [pdfError, setPdfError] = useState('');
 
   const selected = useMemo(
     () => views.find((v) => v.candidate_id === selectedId) || views[0],
-    [views, selectedId],
+    [views, selectedId]
   );
 
   if (!views.length) {
     return (
       <p className="maya-hint">
-        No highlight views for this run yet. Highlights appear after full-text analysis
-        completes.
+        No highlight views for this run yet. Highlights appear after full-text analysis completes.
       </p>
     );
   }
@@ -59,7 +58,7 @@ export default function PaperHighlightsPanel({
 
   async function handlePdfDownload() {
     if (!sessionId || !selected?.candidate_id || pdfBusy) return;
-    setPdfError("");
+    setPdfError('');
     setPdfBusy(true);
     try {
       await downloadPaperPdf(sessionId, selected.candidate_id, selected.title);
@@ -80,9 +79,9 @@ export default function PaperHighlightsPanel({
               key={paper.candidate_id}
               type="button"
               className={
-                paper.candidate_id === (selected?.candidate_id || "")
-                  ? "maya-paper-list-item active"
-                  : "maya-paper-list-item"
+                paper.candidate_id === (selected?.candidate_id || '')
+                  ? 'maya-paper-list-item active'
+                  : 'maya-paper-list-item'
               }
               onClick={() => setSelectedId(paper.candidate_id)}
             >
@@ -129,9 +128,9 @@ export default function PaperHighlightsPanel({
                 onClick={handlePdfDownload}
                 disabled={pdfBusy}
               >
-                {pdfBusy ? "Preparing PDF…" : "Download highlighted PDF"}
+                {pdfBusy ? 'Preparing PDF…' : 'Download highlighted PDF'}
               </button>
-            ) : selected?.fulltext_access === "abstract_only" ? (
+            ) : selected?.fulltext_access === 'abstract_only' ? (
               <p className="maya-hint maya-paper-pdf-unavailable">
                 No open-access PDF is available for download (analysis used the abstract only).
               </p>

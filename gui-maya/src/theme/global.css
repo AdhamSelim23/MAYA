@@ -1,4 +1,4 @@
-@import "./colors.css";
+@import './colors.css';
 
 *,
 *::before,
@@ -15,7 +15,7 @@ body,
 }
 
 body {
-  font-family: "Josefin Sans", sans-serif;
+  font-family: 'Josefin Sans', sans-serif;
   background: var(--maya-bg);
   color: var(--maya-text);
   line-height: 1.5;
@@ -336,7 +336,7 @@ a {
   color: #b45309;
 }
 
-:root[data-theme="dark"] .maya-save-memory-thread-warning {
+:root[data-theme='dark'] .maya-save-memory-thread-warning {
   color: #fbbf24;
 }
 
@@ -484,7 +484,9 @@ a.maya-continue-btn:hover {
   padding: 10px 18px;
   cursor: pointer;
   font-weight: 600;
-  transition: background 0.15s, border-color 0.15s;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
 }
 
 .maya-btn-ghost:hover:not(:disabled) {
@@ -506,7 +508,7 @@ a.maya-continue-btn:hover {
   border: 1px solid var(--maya-panel-border);
 }
 
-.maya-variant-item input[type="checkbox"] {
+.maya-variant-item input[type='checkbox'] {
   margin-top: 4px;
   flex-shrink: 0;
 }
@@ -707,11 +709,11 @@ a.maya-continue-btn:hover {
   }
 
   /* Keep iOS from auto-zooming when focusing inputs (needs >= 16px) */
-  input[type="text"],
-  input[type="password"],
-  input[type="email"],
-  input[type="number"],
-  input[type="search"],
+  input[type='text'],
+  input[type='password'],
+  input[type='email'],
+  input[type='number'],
+  input[type='search'],
   textarea,
   select {
     font-size: 16px;

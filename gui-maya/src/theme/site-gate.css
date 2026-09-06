@@ -1,0 +1,85 @@
+/* Site access gate (shared access code) */
+
+.maya-site-gate {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--maya-bg);
+  color: var(--maya-text);
+}
+
+.maya-site-gate-card {
+  width: min(420px, 100%);
+  padding: 28px 24px;
+  border: 1.5px solid color-mix(in srgb, var(--maya-text) 18%, transparent);
+  border-radius: 16px;
+  background: var(--maya-search-bg, var(--maya-panel-bg));
+  box-shadow: 0 10px 30px var(--maya-panel-shadow);
+}
+
+.maya-site-gate-title {
+  margin: 0 0 8px;
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.maya-site-gate-copy {
+  margin: 0 0 20px;
+  color: var(--maya-text-muted);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.maya-site-gate-form {
+  display: grid;
+  gap: 10px;
+}
+
+.maya-site-gate-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.maya-site-gate-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1.5px solid var(--maya-input-border);
+  background: var(--maya-input-bg);
+  color: var(--maya-input-text);
+  font-size: 1rem;
+}
+
+.maya-site-gate-input:focus {
+  outline: 2px solid color-mix(in srgb, var(--maya-accent) 55%, transparent);
+  outline-offset: 1px;
+}
+
+.maya-site-gate-error {
+  margin: 0;
+  color: var(--maya-status-error);
+  font-size: 0.9rem;
+}
+
+.maya-site-gate-submit {
+  margin-top: 6px;
+  padding: 12px 16px;
+  border: none;
+  border-radius: 10px;
+  background: var(--maya-text);
+  color: var(--maya-bg);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.maya-site-gate-submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.maya-site-gate-submit:not(:disabled):hover {
+  filter: brightness(1.05);
+}

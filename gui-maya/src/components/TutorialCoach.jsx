@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 const BRAND_SETTLE_MS = 730;
 const MAIN_PAGE_SETTLE_MS = 600;
@@ -10,16 +10,16 @@ function findTarget(selector) {
 }
 
 function getClipContainer(stepId) {
-  if (stepId === "main") return null;
-  return document.querySelector(".maya-main-content .maya-page-view .maya-panel-body");
+  if (stepId === 'main') return null;
+  return document.querySelector('.maya-main-content .maya-page-view .maya-panel-body');
 }
 
 function isPanelScrollable() {
-  return Boolean(document.querySelector(".maya-main-content .maya-panel-body"));
+  return Boolean(document.querySelector('.maya-main-content .maya-panel-body'));
 }
 
 function resetTutorialScroll() {
-  document.querySelectorAll(".maya-panel-body").forEach((el) => {
+  document.querySelectorAll('.maya-panel-body').forEach((el) => {
     el.scrollTop = 0;
   });
 }
@@ -67,7 +67,7 @@ function measureHighlight(el, clipEl, pad = 0) {
 }
 
 function scheduleSettleRemeasures(callback, stepId) {
-  const delays = stepId === "main" ? [MAIN_PAGE_SETTLE_MS, BRAND_SETTLE_MS] : [450];
+  const delays = stepId === 'main' ? [MAIN_PAGE_SETTLE_MS, BRAND_SETTLE_MS] : [450];
   return delays.map((ms) => window.setTimeout(callback, ms));
 }
 
@@ -94,13 +94,13 @@ export default function TutorialCoach({
     for (const hl of step.highlights) {
       const el = findTarget(hl.target);
       if (!el) continue;
-      const pad = hl.variant === "callout" ? 4 : 0;
+      const pad = hl.variant === 'callout' ? 4 : 0;
       const box = measureHighlight(el, clipEl, pad);
       if (!box) continue;
       next.push({
         key: hl.target,
-        label: hl.label || "",
-        variant: hl.variant || "",
+        label: hl.label || '',
+        variant: hl.variant || '',
         ...box,
       });
     }
@@ -111,7 +111,7 @@ export default function TutorialCoach({
     if (isPanelScrollable()) {
       const first = step?.highlights?.[0];
       const el = first ? findTarget(first.target) : null;
-      el?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+      el?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
     } else {
       resetTutorialScroll();
     }
@@ -122,21 +122,21 @@ export default function TutorialCoach({
       requestAnimationFrame(measure);
     });
 
-    const pageView = document.querySelector(".maya-main-content .maya-page-view");
+    const pageView = document.querySelector('.maya-main-content .maya-page-view');
     const onMotionEnd = () => measure();
-    pageView?.addEventListener("animationend", onMotionEnd);
-    pageView?.addEventListener("transitionend", onMotionEnd);
+    pageView?.addEventListener('animationend', onMotionEnd);
+    pageView?.addEventListener('transitionend', onMotionEnd);
 
-    const brandLayer = document.querySelector(".maya-brand-layer");
-    brandLayer?.addEventListener("transitionend", onMotionEnd);
+    const brandLayer = document.querySelector('.maya-brand-layer');
+    brandLayer?.addEventListener('transitionend', onMotionEnd);
 
     const settleTimers = scheduleSettleRemeasures(measure, step?.id);
 
     return () => {
       cancelAnimationFrame(raf);
-      pageView?.removeEventListener("animationend", onMotionEnd);
-      pageView?.removeEventListener("transitionend", onMotionEnd);
-      brandLayer?.removeEventListener("transitionend", onMotionEnd);
+      pageView?.removeEventListener('animationend', onMotionEnd);
+      pageView?.removeEventListener('transitionend', onMotionEnd);
+      brandLayer?.removeEventListener('transitionend', onMotionEnd);
       settleTimers.forEach((id) => window.clearTimeout(id));
     };
   }, [measure, step?.id]);
@@ -147,39 +147,39 @@ export default function TutorialCoach({
 
     for (const hl of step?.highlights || []) {
       const el = findTarget(hl.target);
-      if (!el || typeof ResizeObserver === "undefined") continue;
+      if (!el || typeof ResizeObserver === 'undefined') continue;
       const ro = new ResizeObserver(() => measure());
       ro.observe(el);
       observedRef.current.push(ro);
     }
 
     const clipEl = getClipContainer(step?.id);
-    if (clipEl && typeof ResizeObserver !== "undefined") {
+    if (clipEl && typeof ResizeObserver !== 'undefined') {
       const clipRo = new ResizeObserver(() => measure());
       clipRo.observe(clipEl);
       observedRef.current.push(clipRo);
     }
 
-    const pageView = document.querySelector(".maya-main-content .maya-page-view");
-    if (pageView && typeof ResizeObserver !== "undefined") {
+    const pageView = document.querySelector('.maya-main-content .maya-page-view');
+    if (pageView && typeof ResizeObserver !== 'undefined') {
       const pageRo = new ResizeObserver(() => measure());
       pageRo.observe(pageView);
       observedRef.current.push(pageRo);
     }
 
-    const scrollRoots = document.querySelectorAll(".maya-main-content .maya-panel-body");
+    const scrollRoots = document.querySelectorAll('.maya-main-content .maya-panel-body');
 
-    window.addEventListener("resize", measure);
+    window.addEventListener('resize', measure);
     for (const root of scrollRoots) {
-      root.addEventListener("scroll", measure, { passive: true });
+      root.addEventListener('scroll', measure, { passive: true });
     }
 
     return () => {
       observedRef.current.forEach((ro) => ro.disconnect());
       observedRef.current = [];
-      window.removeEventListener("resize", measure);
+      window.removeEventListener('resize', measure);
       for (const root of scrollRoots) {
-        root.removeEventListener("scroll", measure);
+        root.removeEventListener('scroll', measure);
       }
     };
   }, [measure, step?.id]);
@@ -190,18 +190,16 @@ export default function TutorialCoach({
 
   const coach = (
     <div
-      className={`maya-tutorial-coach${sideMenuOpen ? " maya-tutorial-coach--side-menu-open" : ""}`}
+      className={`maya-tutorial-coach${sideMenuOpen ? ' maya-tutorial-coach--side-menu-open' : ''}`}
       aria-live="polite"
     >
       {rects.map((r) => (
         <div
           key={r.key}
           className={`maya-tutorial-spotlight${
-            r.variant === "callout" ? " maya-tutorial-spotlight--callout" : ""
+            r.variant === 'callout' ? ' maya-tutorial-spotlight--callout' : ''
           }${
-            r.variant !== "callout" && r.height < 60
-              ? " maya-tutorial-spotlight--label-above"
-              : ""
+            r.variant !== 'callout' && r.height < 60 ? ' maya-tutorial-spotlight--label-above' : ''
           }`}
           style={{
             top: r.top,
@@ -210,9 +208,7 @@ export default function TutorialCoach({
             height: r.height,
           }}
         >
-          {r.label ? (
-            <span className="maya-tutorial-spotlight-label">{r.label}</span>
-          ) : null}
+          {r.label ? <span className="maya-tutorial-spotlight-label">{r.label}</span> : null}
         </div>
       ))}
       <div className="maya-tutorial-card">
@@ -235,7 +231,7 @@ export default function TutorialCoach({
               Back
             </button>
             <button type="button" className="maya-btn-primary" onClick={onContinue}>
-              {isLast ? "Finish" : "Continue"}
+              {isLast ? 'Finish' : 'Continue'}
             </button>
           </div>
         </div>

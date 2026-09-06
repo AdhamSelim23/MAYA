@@ -8,10 +8,12 @@ Start and resume run in background threads so the GUI can poll live ``progress``
 
 from __future__ import annotations
 
+import secrets
 import threading
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any
 
 from maya import config
 from maya.conductor.api.user_upload_store import (
@@ -19,24 +21,24 @@ from maya.conductor.api.user_upload_store import (
     load_upload_pdf,
     save_upload,
 )
-from maya.conductor.orchestrator import OrchestratorDeps, resume_run, start_run
 from maya.conductor.credential_context import session_credentials_context
+from maya.conductor.orchestrator import OrchestratorDeps, resume_run, start_run
 from maya.conductor.paper_pdf import fetch_pdf_bytes, safe_pdf_filename
 from maya.conductor.pdf_highlights import apply_pdf_highlights
+from maya.conductor.progress import ProgressTracker, iso_now
 from maya.conductor.run_report_pdf import build_run_report_pdf
 from maya.conductor.run_timing import (
     resolve_search_elapsed_sec,
     resolve_team2_elapsed_sec,
     update_search_timing,
 )
-from maya.conductor.token_usage_pdf import build_token_usage_pdf
-from maya.conductor.progress import ProgressTracker, iso_now
 from maya.conductor.schemas.types import ConductorState, RunProgress
+from maya.conductor.token_usage_pdf import build_token_usage_pdf
+from maya.teams.research.run import EXAMPLE_EXTRACTION_SCHEME
 from maya.teams.research.schemas.types import PaperCandidate, ScoredPaper
 from maya.teams.results.agents.draft_generator import build_incremental_results_report
 from maya.teams.results.schemas.types import FullPaperDocument, PaperViewEntry, ResultsReport
 from maya.teams.results.user_uploads import register_upload
-from maya.teams.research.run import EXAMPLE_EXTRACTION_SCHEME
 
 _SESSIONS: dict[str, ConductorSession] = {}
 # Final responses kept briefly so the GUI can poll after ``job_running=false``.
@@ -55,6 +57,8 @@ class ConductorSession:
     user_uploads: dict[str, StoredUserUpload] = field(default_factory=dict)
     client_llm_settings: dict[str, Any] | None = None
     client_mcp_settings: dict[str, Any] | None = None
+    client_research_settings: dict[str, Any] | None = None
+    owner_token: str = ""
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
 
@@ -68,12 +72,6 @@ def _placeholder_state(session_id: str, user_prompt: str) -> ConductorState:
         "team1_checkpoint_id": f"{session_id}:team1",
         "team2_checkpoint_id": f"{session_id}:team2",
     }
-
-
-def _initial_progress() -> RunProgress:
-    tracker = ProgressTracker()
-    tracker.set_conductor("starting", detail="Starting run…")
-    return tracker.to_progress()
 
 
 def _initial_progress() -> RunProgress:
@@ -106,6 +104,16 @@ def _prepare_client_credentials(
             require_unpaywall_email=config.client_credentials_only(),
         )
     return llm, mcp
+
+
+def _prepare_client_research(
+    client_research: dict[str, Any] | None,
+) -> dict[str, Any] | None:
+    if not isinstance(client_research, dict):
+        return None
+    from maya.conductor.research_settings import normalize_research_settings
+
+    return normalize_research_settings(client_research)
 
 
 def _semantic_scholar_api_key_from_mcp(client_mcp: dict[str, Any] | None) -> str:
@@ -152,6 +160,7 @@ def start_conductor(
     deep_search_enabled: bool = False,
     client_llm: dict[str, Any] | None = None,
     client_mcp: dict[str, Any] | None = None,
+    client_research: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """
     Start a Conductor run until the next human gate or completion.
@@ -161,11 +170,13 @@ def start_conductor(
 
     sid = (thread_id or "").strip() or uuid.uuid4().hex
     prepared_llm, prepared_mcp = _prepare_client_credentials(client_llm, client_mcp)
+    prepared_research = _prepare_client_research(client_research)
     _require_client_credentials(
         prepared_llm,
         prepared_mcp,
         deep_search_enabled=deep_search_enabled,
     )
+    owner_token = secrets.token_urlsafe(24)
     session = ConductorSession(
         session_id=sid,
         state=_placeholder_state(sid, user_prompt),
@@ -173,6 +184,8 @@ def start_conductor(
         job_running=True,
         client_llm_settings=prepared_llm,
         client_mcp_settings=prepared_mcp,
+        client_research_settings=prepared_research,
+        owner_token=owner_token,
     )
     _SESSIONS[sid] = session
 
@@ -184,10 +197,14 @@ def start_conductor(
             on_progress=on_progress,
             progress_tracker=progress_tracker,
         )
-        return start_run(user_prompt, thread_id=sid, deep_search_enabled=deep_search_enabled, deps=deps)
+        return start_run(
+            user_prompt, thread_id=sid, deep_search_enabled=deep_search_enabled, deps=deps
+        )
 
     _run_job(session, work)
-    return _format_response(session)
+    response = _format_response(session)
+    response["owner_token"] = owner_token
+    return response
 
 
 def _clear_stored_upload_document(stored: StoredUserUpload) -> None:
@@ -248,6 +265,7 @@ def add_user_upload(
     title: str = "",
     doi: str | None = None,
     url: str | None = None,
+    owner_token: str | None = None,
 ) -> dict[str, Any]:
     """
     Register a user PDF during G3 (before resume).
@@ -255,6 +273,7 @@ def add_user_upload(
     Returns ``scored_paper`` for the GUI list.
     """
 
+    assert_session_owner(session_id, owner_token)
     session = _get_session(session_id)
     pending = session.state.get("pending_interrupt") or {}
     if pending.get("kind") != "g3":
@@ -262,9 +281,7 @@ def add_user_upload(
     if session.job_running:
         raise ValueError("Wait until the run is paused at G3 before uploading")
 
-    scored, document, raw = register_upload(
-        pdf_bytes, title=title, doi=doi, url=url
-    )
+    scored, document, raw = register_upload(pdf_bytes, title=title, doi=doi, url=url)
     cid = scored["candidate"]["candidate_id"]
     path = save_upload(session_id, cid, raw)
     stored = StoredUserUpload(
@@ -285,13 +302,20 @@ def list_user_uploads(session_id: str) -> list[ScoredPaper]:
         return [u.scored_paper for u in session.user_uploads.values()]
 
 
-def resume_conductor(session_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+def resume_conductor(
+    session_id: str,
+    payload: dict[str, Any],
+    *,
+    owner_token: str | None = None,
+) -> dict[str, Any]:
     """Resume the current gate (G1, G2, G3, or G_confirm)."""
 
+    assert_session_owner(session_id, owner_token)
     session = _get_session(session_id)
     snapshot = dict(session.state)
     client_llm = payload.pop("client_llm", None)
     client_mcp = payload.pop("client_mcp", None)
+    client_research = payload.pop("client_research", None)
     if isinstance(client_llm, dict) or isinstance(client_mcp, dict):
         prepared_llm, prepared_mcp = _prepare_client_credentials(
             client_llm if isinstance(client_llm, dict) else None,
@@ -303,6 +327,13 @@ def resume_conductor(session_id: str, payload: dict[str, Any]) -> dict[str, Any]
             session.client_llm_settings = prepared_llm
         if prepared_mcp is not None:
             session.client_mcp_settings = prepared_mcp
+    if isinstance(client_research, dict):
+        session.client_research_settings = _prepare_client_research(client_research)
+    if config.client_credentials_only():
+        _require_client_credentials(
+            session.client_llm_settings,
+            session.client_mcp_settings,
+        )
     payload = _enrich_g3_resume_payload(session, payload)
 
     with session._lock:
@@ -369,13 +400,19 @@ def _paper_view_entry(
     return None
 
 
-def get_paper_pdf(session_id: str, candidate_id: str) -> tuple[bytes, str]:
+def get_paper_pdf(
+    session_id: str,
+    candidate_id: str,
+    *,
+    owner_token: str | None = None,
+) -> tuple[bytes, str]:
     """
     Download PDF bytes for a paper in a completed (or done-phase) session.
 
     Returns ``(pdf_bytes, filename)``.
     """
 
+    assert_session_owner(session_id, owner_token)
     uploaded = load_upload_pdf(session_id, candidate_id)
     if uploaded is not None:
         session = _SESSIONS.get(session_id)
@@ -491,9 +528,7 @@ def _state_for_export(session_id: str) -> dict[str, Any]:
 
     cached = _COMPLETED.get(session_id)
     if cached is None:
-        raise ValueError(
-            "Session not found. Start a new run with POST /api/conductor/start."
-        )
+        raise ValueError("Session not found. Start a new run with POST /api/conductor/start.")
     return {
         "thread_id": cached.get("thread_id"),
         "run_id": cached.get("run_id"),
@@ -511,9 +546,14 @@ def _state_for_export(session_id: str) -> dict[str, Any]:
     }
 
 
-def get_run_report_pdf(session_id: str) -> tuple[bytes, str]:
+def get_run_report_pdf(
+    session_id: str,
+    *,
+    owner_token: str | None = None,
+) -> tuple[bytes, str]:
     """Build a PDF report for a finished (or cached) run."""
 
+    assert_session_owner(session_id, owner_token)
     state = _state_for_export(session_id)
     results = state.get("results_report")
     if not results and not state.get("run_summary"):
@@ -525,9 +565,14 @@ def get_run_report_pdf(session_id: str) -> tuple[bytes, str]:
     return pdf_bytes, filename
 
 
-def get_token_usage_pdf(session_id: str) -> tuple[bytes, str]:
+def get_token_usage_pdf(
+    session_id: str,
+    *,
+    owner_token: str | None = None,
+) -> tuple[bytes, str]:
     """Build a PDF report for token usage on a finished (or cached) run."""
 
+    assert_session_owner(session_id, owner_token)
     state = _state_for_export(session_id)
     pdf_bytes = build_token_usage_pdf(state)
     short_id = (session_id or "run")[:12]
@@ -554,26 +599,53 @@ def get_thread_memory_status(thread_id: str) -> dict[str, Any]:
     }
 
 
-def get_status(session_id: str) -> dict[str, Any]:
+def assert_session_owner(session_id: str, owner_token: str | None) -> None:
+    """
+    Ensure the caller owns this session (prevents session hijack / merge).
+
+    Required whenever a session has an ``owner_token`` (always set on start).
+    """
+
+    expected: str | None = None
+    session = _SESSIONS.get(session_id)
+    if session is not None:
+        expected = session.owner_token or None
+    else:
+        cached = _COMPLETED.get(session_id)
+        if isinstance(cached, dict):
+            expected = str(cached.get("owner_token") or "") or None
+
+    if expected is None:
+        # Unknown session — let the existing not-found path raise.
+        return
+
+    provided = (owner_token or "").strip()
+    if not provided or not secrets.compare_digest(provided, expected):
+        raise PermissionError(
+            "This research session belongs to another browser tab. "
+            "Start a new run from this device."
+        )
+
+
+def get_status(session_id: str, *, owner_token: str | None = None) -> dict[str, Any]:
     """Return current phase, plan, interrupts, progress, and partial reports."""
 
+    assert_session_owner(session_id, owner_token)
     session = _SESSIONS.get(session_id)
     if session is not None:
         return _format_response(session, include_full_artifacts=True)
     cached = _COMPLETED.get(session_id)
     if cached is not None:
-        return {**cached, "job_running": False}
-    raise ValueError(
-        "Session not found. Start a new run with POST /api/conductor/start."
-    )
+        out = {**cached, "job_running": False}
+        out.pop("owner_token", None)
+        return out
+    raise ValueError("Session not found. Start a new run with POST /api/conductor/start.")
 
 
 def _get_session(session_id: str) -> ConductorSession:
     session = _SESSIONS.get(session_id)
     if not session:
-        raise ValueError(
-            "Session not found. Start a new run with POST /api/conductor/start."
-        )
+        raise ValueError("Session not found. Start a new run with POST /api/conductor/start.")
     return session
 
 
@@ -621,7 +693,8 @@ def _run_job(
             with session_credentials_context(
                 session.client_llm_settings,
                 session.client_mcp_settings,
-            ):
+                session.client_research_settings,
+            ) as _cred_id:
                 state = fn(on_progress, tracker)
             with session._lock:
                 session.state = state
@@ -630,11 +703,18 @@ def _run_job(
                     session.job_error = state.get("error") or "Conductor run failed"
                 else:
                     session.job_error = None
+                # Drop ephemeral secrets between jobs; browser re-sends on resume.
+                if config.client_credentials_only():
+                    session.client_llm_settings = None
+                    session.client_mcp_settings = None
+                    session.client_research_settings = None
             sid = session.session_id
             if state.get("phase") == "done":
-                _COMPLETED[sid] = _format_response(session, include_full_artifacts=True)
+                completed = _format_response(session, include_full_artifacts=True)
+                completed["owner_token"] = session.owner_token
+                _COMPLETED[sid] = completed
                 _SESSIONS.pop(sid, None)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             with session._lock:
                 session.job_running = False
                 session.job_error = str(exc)
@@ -644,6 +724,11 @@ def _run_job(
                     "error": str(exc),
                     "pending_interrupt": None,
                 }
+                if config.client_credentials_only():
+                    session.client_llm_settings = None
+                    session.client_mcp_settings = None
+                    session.client_research_settings = None
+
     threading.Thread(target=target, daemon=True).start()
 
 
@@ -687,6 +772,7 @@ def _format_response(
         "team2_checkpoint_id": state.get("team2_checkpoint_id"),
         "job_running": job_running,
         "progress": progress,
+        "last_progress_at": progress.get("updated_at") or iso_now(),
     }
 
     if job_error:
@@ -706,9 +792,7 @@ def _format_response(
             offered = payload.get("papers_offered") or []
             out["papers_offered_count"] = len(offered)
             with session._lock:
-                out["user_uploads"] = [
-                    u.scored_paper for u in session.user_uploads.values()
-                ]
+                out["user_uploads"] = [u.scored_paper for u in session.user_uploads.values()]
         elif kind == "g_confirm":
             out["g_confirm"] = payload
             out["memory_preview"] = state.get("memory_preview") or payload
@@ -726,8 +810,10 @@ def _format_response(
     if diag:
         out["search_diagnostics"] = diag
 
-    if include_full_artifacts or step == "done" or (
-        job_running and state.get("results_report") is not None
+    if (
+        include_full_artifacts
+        or step == "done"
+        or (job_running and state.get("results_report") is not None)
     ):
         if state.get("results_report") is not None:
             out["results_report"] = state["results_report"]

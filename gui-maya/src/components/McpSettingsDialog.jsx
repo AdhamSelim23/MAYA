@@ -1,14 +1,11 @@
-import { useEffect, useState } from "react";
-import { getMcpProviders, getMcpSettings, saveMcpSettings } from "../api.js";
-import {
-  loadClientMcpSettings,
-  saveClientMcpSettings,
-} from "../utils/clientCredentials.js";
+import { useEffect, useState } from 'react';
+import { getMcpProviders, getMcpSettings, saveMcpSettings } from '../api.js';
+import { loadClientMcpSettings, saveClientMcpSettings } from '../utils/clientCredentials.js';
 
 function emptyProviderForm(spec, activeId) {
   const cfg = { enabled: spec.id === activeId };
   for (const field of spec.fields || []) {
-    cfg[field.key] = field.default ?? "";
+    cfg[field.key] = field.default ?? '';
   }
   return cfg;
 }
@@ -16,9 +13,7 @@ function emptyProviderForm(spec, activeId) {
 function mergeSettingsWithSchema(providersSchema, settingsPayload) {
   const saved = settingsPayload?.providers || {};
   const activeId =
-    settingsPayload?.active_source ||
-    settingsPayload?.enabled_sources?.[0] ||
-    "openalex";
+    settingsPayload?.active_source || settingsPayload?.enabled_sources?.[0] || 'openalex';
   const out = {};
   for (const spec of providersSchema) {
     const base = emptyProviderForm(spec, activeId);
@@ -41,7 +36,7 @@ function activeSourceFromForm(form, providersSchema) {
   for (const spec of providersSchema) {
     if (form[spec.id]?.enabled) return spec.id;
   }
-  return "openalex";
+  return 'openalex';
 }
 
 function mergeMcpPayloadForStorage(payload) {
@@ -51,16 +46,16 @@ function mergeMcpPayloadForStorage(payload) {
   }
   const providers = { ...payload.providers };
   for (const [providerId, cfg] of Object.entries(providers)) {
-    if (!cfg || typeof cfg !== "object") continue;
+    if (!cfg || typeof cfg !== 'object') continue;
     const prev = previous.providers[providerId];
-    if (!prev || typeof prev !== "object") continue;
+    if (!prev || typeof prev !== 'object') continue;
     const merged = { ...cfg };
     for (const [key, value] of Object.entries(cfg)) {
-      if (key.endsWith("_set")) continue;
+      if (key.endsWith('_set')) continue;
       // Never carry over the active-provider flag (or any boolean): doing so
       // re-enables the previously selected database and reverts the switch.
-      if (key === "enabled" || typeof value === "boolean") continue;
-      if (!String(value || "").trim() && String(prev[key] || "").trim()) {
+      if (key === 'enabled' || typeof value === 'boolean') continue;
+      if (!String(value || '').trim() && String(prev[key] || '').trim()) {
         merged[key] = prev[key];
       }
     }
@@ -69,22 +64,27 @@ function mergeMcpPayloadForStorage(payload) {
   return { ...payload, providers };
 }
 
-export default function McpSettingsDialog({ open, onClose, onSaved, clientCredentialsOnly = false }) {
+export default function McpSettingsDialog({
+  open,
+  onClose,
+  onSaved,
+  clientCredentialsOnly = false,
+}) {
   const [providersSchema, setProvidersSchema] = useState([]);
-  const [unpaywallEmail, setUnpaywallEmail] = useState("");
+  const [unpaywallEmail, setUnpaywallEmail] = useState('');
   const [form, setForm] = useState({});
-  const [activeSource, setActiveSource] = useState("openalex");
+  const [activeSource, setActiveSource] = useState('openalex');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
 
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
     setLoading(true);
-    setError("");
-    setMessage("");
+    setError('');
+    setMessage('');
     Promise.all([
       getMcpProviders(),
       clientCredentialsOnly ? Promise.resolve(null) : getMcpSettings(),
@@ -99,13 +99,13 @@ export default function McpSettingsDialog({ open, onClose, onSaved, clientCreden
         const effectiveSettings = clientCredentialsOnly
           ? {
               version: stored?.version || 1,
-              unpaywall_email: stored?.unpaywall_email || "",
+              unpaywall_email: stored?.unpaywall_email || '',
               providers: stored?.providers || {},
-              active_source: "openalex",
+              active_source: 'openalex',
               enabled_sources: [],
             }
           : settingsRes;
-        setUnpaywallEmail(effectiveSettings?.unpaywall_email || "");
+        setUnpaywallEmail(effectiveSettings?.unpaywall_email || '');
         const merged = mergeSettingsWithSchema(schema, effectiveSettings);
         setForm(merged);
         setActiveSource(
@@ -126,7 +126,7 @@ export default function McpSettingsDialog({ open, onClose, onSaved, clientCreden
   }, [open, clientCredentialsOnly]);
 
   function selectActiveProvider(providerId) {
-    if (clientCredentialsOnly && providerId !== "openalex") return;
+    if (clientCredentialsOnly && providerId !== 'openalex') return;
     setActiveSource(providerId);
     setForm((prev) => {
       const next = { ...prev };
@@ -150,8 +150,8 @@ export default function McpSettingsDialog({ open, onClose, onSaved, clientCreden
   async function handleSave(e) {
     e.preventDefault();
     setSaving(true);
-    setError("");
-    setMessage("");
+    setError('');
+    setMessage('');
     try {
       let providers = form;
       if (clientCredentialsOnly) {
@@ -160,7 +160,7 @@ export default function McpSettingsDialog({ open, onClose, onSaved, clientCreden
         for (const spec of providersSchema) {
           providers[spec.id] = {
             ...(providers[spec.id] || {}),
-            enabled: spec.id === "openalex",
+            enabled: spec.id === 'openalex',
           };
         }
       }
@@ -171,12 +171,11 @@ export default function McpSettingsDialog({ open, onClose, onSaved, clientCreden
       };
       const saved = await saveMcpSettings(payload);
       saveClientMcpSettings(mergeMcpPayloadForStorage(payload));
-      setActiveSource(saved.active_source || saved.enabled_sources?.[0] || "openalex");
+      setActiveSource(saved.active_source || saved.enabled_sources?.[0] || 'openalex');
       setUnpaywallEmail(saved.unpaywall_email || unpaywallEmail.trim());
       setForm(mergeSettingsWithSchema(providersSchema, saved));
       setMessage(
-        saved.connection_test?.message ||
-          "MCP settings saved. New searches use this database."
+        saved.connection_test?.message || 'MCP settings saved. New searches use this database.'
       );
       onSaved?.(saved);
     } catch (err) {
@@ -197,8 +196,8 @@ export default function McpSettingsDialog({ open, onClose, onSaved, clientCreden
         <h2>MCP databases</h2>
         <p className="hint">
           {clientCredentialsOnly
-            ? "Literature search uses OpenAlex during the alpha. Add your Unpaywall email below. To use deep search, add a Semantic Scholar API key (stored on this device only)."
-            : "Select one literature database for Searchers. Add your own Unpaywall email and optional database API keys. Saving runs a live connection test and remembers credentials on this device only."}
+            ? 'Literature search uses OpenAlex during the alpha. Add your Unpaywall email below. To use deep search, add a Semantic Scholar API key (stored on this device only).'
+            : 'Select one literature database for Searchers. Add your own Unpaywall email and optional database API keys. Saving runs a live connection test and remembers credentials on this device only.'}
         </p>
 
         {loading ? <p className="hint">Loading…</p> : null}
@@ -225,17 +224,16 @@ export default function McpSettingsDialog({ open, onClose, onSaved, clientCreden
             {providersSchema.map((spec) => {
               const cfg = form[spec.id] || {};
               const isActive = Boolean(cfg.enabled);
-              const deepSearchOnly =
-                clientCredentialsOnly && spec.id === "semantic_scholar";
+              const deepSearchOnly = clientCredentialsOnly && spec.id === 'semantic_scholar';
               const unavailable =
-                clientCredentialsOnly && spec.id !== "openalex" && !deepSearchOnly;
+                clientCredentialsOnly && spec.id !== 'openalex' && !deepSearchOnly;
               return (
                 <section
                   key={spec.id}
                   className={
-                    "mcp-provider-card" +
-                    (unavailable ? " mcp-provider-card--unavailable" : "") +
-                    (deepSearchOnly ? " mcp-provider-card--deep-search" : "")
+                    'mcp-provider-card' +
+                    (unavailable ? ' mcp-provider-card--unavailable' : '') +
+                    (deepSearchOnly ? ' mcp-provider-card--deep-search' : '')
                   }
                 >
                   <label className="mcp-provider-toggle">
@@ -266,9 +264,9 @@ export default function McpSettingsDialog({ open, onClose, onSaved, clientCreden
                   ) : deepSearchOnly ? (
                     <>
                       <p className="hint mcp-deep-search-note">
-                        Deep search follows references via Semantic Scholar. Literature search
-                        still uses OpenAlex — add your API key here, then enable deep search on
-                        the home screen.
+                        Deep search follows references via Semantic Scholar. Literature search still
+                        uses OpenAlex — add your API key here, then enable deep search on the home
+                        screen.
                       </p>
                       {(spec.fields || [])
                         .filter((field) => field.secret)
@@ -278,11 +276,11 @@ export default function McpSettingsDialog({ open, onClose, onSaved, clientCreden
                             <input
                               id={`${spec.id}-${field.key}`}
                               type="password"
-                              value={cfg[field.key] ?? ""}
+                              value={cfg[field.key] ?? ''}
                               placeholder={
                                 cfg[`${field.key}_set`]
-                                  ? "(unchanged — enter new value to replace)"
-                                  : field.placeholder || ""
+                                  ? '(unchanged — enter new value to replace)'
+                                  : field.placeholder || ''
                               }
                               onChange={(e) => updateField(spec.id, field.key, e.target.value)}
                               autoComplete="off"
@@ -299,20 +297,18 @@ export default function McpSettingsDialog({ open, onClose, onSaved, clientCreden
                         <label htmlFor={`${spec.id}-${field.key}`}>{field.label}</label>
                         <input
                           id={`${spec.id}-${field.key}`}
-                          type={field.field_type === "password" ? "password" : "text"}
-                          value={cfg[field.key] ?? ""}
+                          type={field.field_type === 'password' ? 'password' : 'text'}
+                          value={cfg[field.key] ?? ''}
                           placeholder={
                             field.secret && cfg[`${field.key}_set`]
-                              ? "(unchanged — enter new value to replace)"
-                              : field.placeholder || ""
+                              ? '(unchanged — enter new value to replace)'
+                              : field.placeholder || ''
                           }
                           onChange={(e) => updateField(spec.id, field.key, e.target.value)}
                           disabled={!isActive}
                           autoComplete="off"
                         />
-                        {field.help_text ? (
-                          <span className="hint">{field.help_text}</span>
-                        ) : null}
+                        {field.help_text ? <span className="hint">{field.help_text}</span> : null}
                       </div>
                     ))
                   )}
@@ -324,9 +320,9 @@ export default function McpSettingsDialog({ open, onClose, onSaved, clientCreden
               Active database: <strong>{activeLabel}</strong>
             </p>
 
-            <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
+            <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
               <button type="submit" className="secondary" disabled={saving}>
-                {saving ? "Testing connection…" : "Save MCP settings"}
+                {saving ? 'Testing connection…' : 'Save MCP settings'}
               </button>
               <button type="button" className="ghost" onClick={onClose}>
                 Close

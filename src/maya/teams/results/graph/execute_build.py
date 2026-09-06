@@ -42,9 +42,7 @@ def _route_after_plan(state: Team2GraphState) -> list[Send] | str:
         "selected_papers": state.get("selected_papers") or [],
         "research_report": state.get("research_report"),
     }
-    return [
-        Send("researcher", {"analysis_task": task, **context}) for task in tasks
-    ]
+    return [Send("researcher", {"analysis_task": task, **context}) for task in tasks]
 
 
 def build_execute_graph(

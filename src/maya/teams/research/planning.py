@@ -23,8 +23,8 @@ from maya.config import (
 )
 from maya.teams.research.arxiv_query import build_arxiv_search_query_for_task
 from maya.teams.research.mcp.search import build_mcp_args_for_search
-from maya.teams.research.search_keywords import extract_search_keywords
 from maya.teams.research.schemas.types import PromptVariant, SearchTask, Tag
+from maya.teams.research.search_keywords import extract_search_keywords
 
 
 def _tag_by_id(tags: list[Tag]) -> dict[str, Tag]:
@@ -342,9 +342,7 @@ def _append_task(
         "limit": limit,
         "mcp_tool": mcp_tool,
         "search_strategy": "focused",
-        "mcp_args": build_mcp_args_for_search(
-            query, tag_ids, limit, arxiv_search_query=arxiv_sq
-        ),
+        "mcp_args": build_mcp_args_for_search(query, tag_ids, limit, arxiv_search_query=arxiv_sq),
     }
     tasks.append(task)
 

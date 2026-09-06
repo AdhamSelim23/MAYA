@@ -92,7 +92,7 @@ def search_papers(
             len(results),
         )
         return {"results": results, "sources_used": sources_used}
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.exception("search_papers failed")
         raise ValueError(str(exc)) from exc
 
@@ -107,7 +107,7 @@ def get_paper_by_doi(doi: str) -> dict[str, Any]:
         return _paper_by_doi(doi.strip())
     except LookupError as exc:
         raise ValueError(str(exc)) from exc
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.exception("get_paper_by_doi failed")
         raise ValueError(str(exc)) from exc
 
@@ -134,7 +134,7 @@ def get_paper_fulltext(
             url=url,
             title=title,
         )
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.exception("get_paper_fulltext failed")
         raise ValueError(str(exc)) from exc
 

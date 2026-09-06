@@ -15,6 +15,7 @@ from maya.config import (
     get_grader_batch_size,
     get_grader_mode,
 )
+from maya.llm_budget import is_context_length_error, json_dumps_compact
 from maya.teams.research.agents._llm_json import (
     invoke_json_with_retry,
     make_chat_model,
@@ -34,7 +35,6 @@ from maya.teams.research.grader_policy import (
     try_provenance_upgrade,
 )
 from maya.teams.research.progress_hooks import emit_grader_batch
-from maya.llm_budget import is_context_length_error, json_dumps_compact
 from maya.teams.research.schemas.types import (
     GradedPaper,
     PaperCandidate,
@@ -43,7 +43,6 @@ from maya.teams.research.schemas.types import (
     RqFacet,
     Team1State,
 )
-
 
 logger = logging.getLogger(__name__)
 
@@ -335,8 +334,10 @@ def _apply_grader_decisions(
         else:
             rejected.append(missing)
 
-    if not kept and to_grade and all(
-        g.get("grader_reason") == "No grading decision returned" for g in rejected
+    if (
+        not kept
+        and to_grade
+        and all(g.get("grader_reason") == "No grading decision returned" for g in rejected)
     ):
         logger.warning(
             "Grader returned no valid decisions; keeping %d paper(s) un-graded",
