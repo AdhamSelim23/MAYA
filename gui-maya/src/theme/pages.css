@@ -1,0 +1,60 @@
+.maya-page-layout {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Full-height screen: header + scrollable panel + fixed footer */
+.maya-screen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.maya-screen .maya-header-logo {
+  flex-shrink: 0;
+  margin-bottom: 16px;
+}
+
+.maya-screen .maya-page-layout {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.maya-header-logo {
+  display: block;
+}
+
+.maya-running-msg {
+  text-align: center;
+  padding: 48px 24px;
+  color: var(--maya-text-muted);
+}
+
+.maya-running-msg strong {
+  color: var(--maya-text);
+  display: block;
+  margin-bottom: 8px;
+  font-size: 1.1rem;
+}
+
+.maya-spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--maya-panel-border);
+  border-top-color: var(--maya-badge-bg);
+  border-radius: 50%;
+  animation: maya-spin 0.8s linear infinite;
+  margin: 16px auto;
+}
+
+@keyframes maya-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

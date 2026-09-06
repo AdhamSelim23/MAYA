@@ -1,0 +1,230 @@
+"""
+User-uploaded PDFs for Team 2 analysis (G3).
+
+Builds ``ScoredPaper`` + ``FullPaperDocument`` from local PDF bytes.
+"""
+
+from __future__ import annotations
+
+import re
+import uuid
+from typing import Any
+
+from maya.config import get_max_section_chars
+from maya.teams.research.schemas.types import PaperCandidate, ScoredPaper
+from maya.teams.results.schemas.types import FullPaperDocument, PaperSection
+
+_UPLOAD_ID_PREFIX = "upload_"
+_MAX_PDF_BYTES_DEFAULT = 25 * 1024 * 1024
+
+
+def get_max_upload_pdf_bytes() -> int:
+    import os
+
+    raw = os.environ.get("MAYA_MAX_UPLOAD_PDF_MB", "25").strip()
+    try:
+        mb = max(1, int(raw))
+    except ValueError:
+        mb = 25
+    return mb * 1024 * 1024
+
+
+def new_upload_candidate_id() -> str:
+    return f"{_UPLOAD_ID_PREFIX}{uuid.uuid4().hex[:12]}"
+
+
+def _extract_pdf_text(pdf_bytes: bytes) -> str:
+    try:
+        from maya_papers_mcp.fulltext import extract_text_from_pdf
+    except ImportError:
+        try:
+            import fitz  # pymupdf
+        except ImportError as exc:
+            raise RuntimeError(
+                "PDF upload requires pymupdf. Install with: pip install -e \".[gui]\""
+            ) from exc
+
+        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+        try:
+            parts = [page.get_text("text") for page in doc]
+            return "\n\n".join(parts).strip()
+        finally:
+            doc.close()
+    else:
+        return extract_text_from_pdf(pdf_bytes)
+
+
+def _sections_from_body(body: str, *, max_chars: int | None = None) -> list[PaperSection]:
+    text = (body or "").strip()
+    cap = max_chars if max_chars is not None else get_max_section_chars()
+    if cap is not None and cap > 0 and len(text) > cap:
+        text = text[:cap] + "\n\n[truncated]"
+
+    if not text:
+        return []
+
+    parts = re.split(r"\n(?=[A-Z][A-Za-z0-9 ,\-]{3,60}\n)", text)
+    sections: list[PaperSection] = []
+    if len(parts) <= 1:
+        return [
+            {
+                "section_id": "sec_0",
+                "title": "Body",
+                "text": text,
+                "order": 0,
+            }
+        ]
+
+    order = 0
+    for idx, part in enumerate(parts):
+        chunk = part.strip()
+        if not chunk:
+            continue
+        lines = chunk.split("\n", 1)
+        heading = lines[0].strip()[:80] or f"Section {idx}"
+        body_text = lines[1].strip() if len(lines) > 1 else chunk
+        sections.append(
+            {
+                "section_id": f"sec_{order}",
+                "title": heading,
+                "text": body_text,
+                "order": order,
+            }
+        )
+        order += 1
+    return sections
+
+
+def build_fullpaper_from_pdf(
+    pdf_bytes: bytes,
+    *,
+    candidate_id: str,
+    title: str,
+) -> FullPaperDocument:
+    """Extract text from PDF bytes into a ``FullPaperDocument``."""
+
+    try:
+        from maya_papers_mcp.fulltext import extract_page_texts_from_pdf
+        from maya_papers_mcp.normalize import make_sections_from_pdf_pages
+
+        page_texts = extract_page_texts_from_pdf(pdf_bytes)
+        sections = make_sections_from_pdf_pages(page_texts)
+        if not any(s.get("section_id", "").startswith("sec_p") for s in sections):
+            raise ValueError("no page sections")
+    except Exception:
+        body = _extract_pdf_text(pdf_bytes)
+        if not body.strip():
+            raise ValueError("PDF contained no extractable text")
+        sections = _sections_from_body(body)
+
+    if not sections:
+        raise ValueError("Could not build sections from uploaded PDF")
+
+    return {
+        "candidate_id": candidate_id,
+        "title": title.strip() or "Uploaded paper",
+        "source": "user_upload",
+        "sections": sections,
+    }
+
+
+def load_fullpaper_from_pdf_file(
+    path: str,
+    *,
+    candidate_id: str,
+    title: str,
+) -> FullPaperDocument:
+    """Load and extract a user-upload PDF from disk (alpha lazy-load path)."""
+
+    from pathlib import Path
+
+    pdf_bytes = Path(path).read_bytes()
+    return build_fullpaper_from_pdf(
+        pdf_bytes,
+        candidate_id=candidate_id,
+        title=title,
+    )
+
+
+def build_scored_paper_from_upload(
+    *,
+    candidate_id: str,
+    title: str,
+    doi: str | None = None,
+    url: str | None = None,
+    abstract: str = "",
+) -> ScoredPaper:
+    """Synthetic ``ScoredPaper`` for a user-provided PDF (not graded by Team 1)."""
+
+    candidate: PaperCandidate = {
+        "candidate_id": candidate_id,
+        "title": title.strip() or "Uploaded paper",
+        "abstract": abstract.strip(),
+        "source_db": "user_upload",
+        "found_by_task_id": "user_upload",
+        "authors": [],
+        "tag_ids": [],
+    }
+    if doi and doi.strip():
+        candidate["doi"] = doi.strip()
+    if url and url.strip():
+        candidate["url"] = url.strip()
+
+    return {
+        "candidate": candidate,
+        "relevance_score": 0.0,
+        "criterion_scores": {},
+        "tag_ids": [],
+        "extracted": {},
+        "scorer_rationale": "User-uploaded PDF (included at G3).",
+    }
+
+
+def register_upload(
+    pdf_bytes: bytes,
+    *,
+    title: str,
+    doi: str | None = None,
+    url: str | None = None,
+    candidate_id: str | None = None,
+) -> tuple[ScoredPaper, FullPaperDocument, bytes]:
+    """
+    Validate PDF, extract text, return scored paper + document + raw bytes.
+
+    Raises:
+        ValueError: empty file, too large, or unreadable PDF.
+    """
+
+    if not pdf_bytes:
+        raise ValueError("PDF file is empty")
+
+    max_bytes = get_max_upload_pdf_bytes()
+    if len(pdf_bytes) > max_bytes:
+        raise ValueError(f"PDF exceeds limit ({max_bytes // (1024 * 1024)} MB)")
+
+    cid = candidate_id or new_upload_candidate_id()
+    display_title = title.strip() or "Uploaded paper"
+    document = build_fullpaper_from_pdf(
+        pdf_bytes, candidate_id=cid, title=display_title
+    )
+    abstract = ""
+    for section in document.get("sections") or []:
+        if section.get("section_id") == "sec_0" or (
+            section.get("title") or ""
+        ).lower() == "abstract":
+            abstract = (section.get("text") or "")[:2000]
+            break
+    if not abstract and document.get("sections"):
+        abstract = (document["sections"][0].get("text") or "")[:2000]
+
+    scored = build_scored_paper_from_upload(
+        candidate_id=cid,
+        title=display_title,
+        doi=doi,
+        url=url,
+        abstract=abstract,
+    )
+    if abstract:
+        scored["candidate"]["abstract"] = abstract
+
+    return scored, document, pdf_bytes

@@ -1,0 +1,364 @@
+/* Main landing page — imgs/Frontend design/Main_Page_Dark.png */
+
+.maya-main.maya-main--landing {
+  padding: 24px 40px 32px;
+}
+
+.maya-main-page {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.maya-main-info {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--maya-text) 70%, transparent);
+  color: var(--maya-text);
+  opacity: 1;
+}
+
+.maya-main-info:hover {
+  background: color-mix(in srgb, var(--maya-text) 8%, transparent);
+}
+
+.maya-main-info svg {
+  width: 16px;
+  height: 16px;
+}
+
+.maya-main-alpha {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  z-index: 2;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--maya-text-muted);
+  opacity: 0.7;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Centered column; brand + search share left edge */
+.maya-main-grid {
+  display: grid;
+  width: min(var(--maya-main-stack-width), 100%);
+  grid-template-columns: 1fr;
+  grid-template-rows: auto auto;
+  grid-template-areas:
+    "brand"
+    "search";
+  /*gap: var(--maya-main-grid-gap); */
+  gap: 0;
+  align-items: start;
+}
+
+.maya-main-brand {
+  grid-area: brand;
+  text-align: left;
+  width: 100%;
+}
+
+/* Logo anchor — aspect ratio from text_logo (368×99).
+   Also paints the logo directly (theme-aware) so the hero brand is always
+   visible even if the animated BrandLayer overlay hasn't positioned yet. */
+.maya-main-logo-spacer {
+  width: calc(var(--maya-main-logo-height) * 368 / 99);
+  height: var(--maya-main-logo-height);
+  margin: 0 0 var(--maya-main-logo-tagline-gap);
+  background-image: url("/brand/text_logo_white.png");
+  background-repeat: no-repeat;
+  background-position: left center;
+  background-size: contain;
+}
+
+:root[data-theme="light"] .maya-main-logo-spacer {
+  background-image: url("/brand/text_logo_black.png");
+}
+
+.maya-main-tagline {
+  margin-top: 30px;
+  margin-bottom: 125px;
+  margin-left: 10px;
+  max-width: var(--maya-main-tagline-max-width);
+  font-size: var(--maya-main-tagline-size);
+  font-weight: 400;
+  line-height: 1.47;
+  color: var(--maya-main-tagline);
+  letter-spacing: 0;
+}
+
+.maya-main-search {
+  grid-area: search;
+  width: 100%;
+}
+
+.maya-main-page .maya-main-search.maya-search-card {
+  margin: 0;
+  background: var(--maya-search-bg);
+  color: var(--maya-search-text);
+  border: var(--maya-main-search-border);
+  border-radius: var(--maya-main-search-radius);
+  overflow: hidden;
+  box-shadow: var(--maya-main-search-shadow);
+}
+
+.maya-main-page .maya-main-search .maya-search-input-wrap {
+  position: relative;
+  padding: 24px 22px 50px;
+}
+
+.maya-main-page .maya-main-search .maya-search-input-wrap textarea {
+  width: 100%;
+  height: var(--maya-main-search-input-min-height);
+  min-height: var(--maya-main-search-input-min-height);
+  max-height: var(--maya-main-search-input-min-height);
+  border: none;
+  background: transparent;
+  color: var(--maya-search-text);
+  resize: none;
+  font-size: var(--maya-main-font-input);
+  font-weight: 400;
+  line-height: 1.45;
+  outline: none;
+  padding: 0;
+}
+
+.maya-main-page .maya-main-search .maya-search-input-wrap textarea::placeholder {
+  color: var(--maya-search-placeholder);
+  font-size: var(--maya-main-font-input);
+  font-weight: 400;
+}
+
+.maya-main-page .maya-main-search .maya-search-submit {
+  position: absolute;
+  right: 20px;
+  bottom: 16px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: var(--maya-search-submit-bg);
+  color: #ffffff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.maya-main-page .maya-main-search .maya-search-submit:hover:not(:disabled) {
+  transform: scale(1.04);
+}
+
+.maya-main-page .maya-main-search .maya-search-submit:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.maya-main-page .maya-main-search .maya-search-submit svg {
+  width: 13px;
+  height: 13px;
+}
+
+.maya-main-page .maya-main-search .maya-search-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding: 10px 22px 12px;
+  border-top: 1px solid var(--maya-search-divider);
+  flex-wrap: wrap;
+}
+
+.maya-main-page .maya-main-search .maya-search-options {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.maya-main-page .maya-deep-search-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--maya-main-font-footer);
+  font-weight: 500;
+  color: var(--maya-search-text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.maya-main-page .maya-deep-search-toggle input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--maya-accent);
+}
+
+.maya-main-page .maya-deep-search-toggle--disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.maya-main-page .maya-info-tip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  color: var(--maya-search-thread-placeholder);
+  cursor: help;
+}
+
+.maya-main-page .maya-info-tip svg {
+  width: 14px;
+  height: 14px;
+}
+
+.maya-main-page .maya-info-tip-text {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 280px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #1a1a1a;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.15s ease, visibility 0.15s ease;
+  z-index: 20;
+}
+
+.maya-main-page .maya-info-tip:hover .maya-info-tip-text,
+.maya-main-page .maya-info-tip:focus .maya-info-tip-text,
+.maya-main-page .maya-info-tip:focus-within .maya-info-tip-text {
+  opacity: 1;
+  visibility: visible;
+}
+
+.maya-main-page .maya-main-search .maya-thread-pill input {
+  border: none;
+  background: var(--maya-search-thread-bg);
+  color: var(--maya-search-thread-text);
+  border-radius: 999px;
+  padding: 8px 16px;
+  min-width: 188px;
+  font-size: var(--maya-main-font-footer);
+  font-weight: 400;
+  line-height: 1.3;
+  outline: none;
+}
+
+.maya-main-page .maya-main-search .maya-thread-pill input::placeholder {
+  color: var(--maya-search-thread-placeholder);
+  font-size: var(--maya-main-font-footer);
+  font-weight: 400;
+}
+
+.maya-main-page .maya-main-search .maya-status-row {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: nowrap;
+  margin-left: auto;
+}
+
+.maya-main-page .maya-main-search .maya-status-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--maya-main-font-footer);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--maya-search-text);
+  white-space: nowrap;
+}
+
+.maya-main-page .maya-main-search .maya-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--maya-status-ok);
+  flex-shrink: 0;
+}
+
+.maya-main-page .maya-main-search .maya-status-dot.off {
+  background: #9ca3af;
+}
+
+.maya-main-page .maya-main-search .maya-status-dot.error {
+  background: var(--maya-status-error);
+}
+
+@media (max-width: 860px) {
+  .maya-main.maya-main--landing {
+    padding: 20px 24px 28px;
+  }
+
+  .maya-main-page .maya-main-search .maya-search-footer {
+    flex-wrap: wrap;
+    row-gap: 12px;
+  }
+
+  .maya-main-page .maya-main-search .maya-status-row {
+    margin-left: 0;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+}
+
+@media (max-width: 560px) {
+  .maya-main.maya-main--landing {
+    padding: 14px 16px 20px;
+  }
+
+  .maya-main-logo-spacer {
+    height: clamp(60px, 14vw, var(--maya-main-logo-height));
+    width: calc(clamp(60px, 14vw, var(--maya-main-logo-height)) * 368 / 99);
+  }
+
+  .maya-main-tagline {
+    font-size: clamp(20px, 6.4vw, var(--maya-main-tagline-size));
+    margin-top: 18px;
+    margin-bottom: 40px;
+    margin-left: 2px;
+  }
+
+  .maya-main-page .maya-main-search .maya-search-input-wrap {
+    padding: 18px 18px 46px;
+  }
+
+  .maya-main-page .maya-main-search .maya-thread-pill {
+    width: 100%;
+  }
+
+  .maya-main-page .maya-main-search .maya-thread-pill input {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .maya-main-page .maya-main-search .maya-search-options {
+    width: 100%;
+  }
+}

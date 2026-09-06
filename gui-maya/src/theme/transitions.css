@@ -1,0 +1,127 @@
+/* Shared brand layer — FLIP-animated between main hero and inner header */
+.maya-brand-layer {
+  position: absolute;
+  z-index: 20;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* The main hero logo is painted directly on .maya-main-logo-spacer (reliable,
+   no JS). Hide the animated overlay in main mode so it never renders a second,
+   misaligned copy (e.g. under tutorial scroll-lock). The overlay still draws
+   the inner-page header logo. */
+.maya-brand-layer--main {
+  display: none;
+}
+
+.maya-brand-visual {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.maya-brand-visual img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: left top;
+}
+
+:root[data-theme="light"] .maya-brand-img--dark {
+  display: none;
+}
+
+:root[data-theme="dark"] .maya-brand-img--light {
+  display: none;
+}
+
+.maya-header-logo {
+  height: 32px;
+  width: min(168px, 42vw);
+  flex-shrink: 0;
+}
+
+/* Page enter transitions — inner pages fade only so header anchor stays aligned with brand layer */
+.maya-page-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.maya-page-view:not(.maya-page-view--main) {
+  animation: maya-page-enter-fade 0.45s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.maya-page-view--main {
+  animation: maya-main-enter 0.55s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+@keyframes maya-page-enter-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes maya-main-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.maya-main-page .maya-main-tagline {
+  animation: maya-fade-up 0.5s cubic-bezier(0.4, 0, 0.2, 1) 0.08s both;
+}
+
+.maya-main-page .maya-main-search {
+  animation: maya-fade-up 0.55s cubic-bezier(0.4, 0, 0.2, 1) 0.14s both;
+}
+
+@keyframes maya-fade-up {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.maya-screen .maya-page-layout {
+  animation: maya-panel-enter-fade 0.45s cubic-bezier(0.4, 0, 0.2, 1) 0.06s both;
+}
+
+@keyframes maya-panel-enter-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.maya-panel,
+.maya-page-footer {
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .maya-brand-layer,
+  .maya-page-view,
+  .maya-main-page .maya-main-tagline,
+  .maya-main-page .maya-main-search,
+  .maya-screen .maya-page-layout {
+    animation: none !important;
+    transition: none !important;
+  }
+}

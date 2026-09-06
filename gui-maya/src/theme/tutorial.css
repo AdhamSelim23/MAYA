@@ -1,0 +1,230 @@
+/* Tutorial mode — coach overlay and offer dialog */
+
+html.maya-tutorial-scroll-lock .maya-panel-body,
+html.maya-tutorial-scroll-lock .maya-draft-preview {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+
+[data-tutorial] {
+  scroll-margin: 20px;
+}
+
+.maya-tutorial-offer-dialog {
+  max-width: 440px;
+}
+
+.maya-tutorial-offer-lead {
+  margin: 0 0 12px;
+  line-height: 1.5;
+  color: var(--maya-text-muted);
+}
+
+.maya-tutorial-offer-list {
+  margin: 0 0 20px;
+  padding-left: 1.2rem;
+  color: var(--maya-text-muted);
+  line-height: 1.55;
+}
+
+.maya-tutorial-coach {
+  position: fixed;
+  inset: 0;
+  /* No z-index here — spotlights and card set their own layers vs drawers (200). */
+  pointer-events: none;
+}
+
+.maya-tutorial-spotlight {
+  position: fixed;
+  z-index: 150;
+  box-sizing: border-box;
+  border: none;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 3px var(--maya-tutorial-highlight-ring);
+  pointer-events: none;
+  background: var(--maya-tutorial-highlight-fill);
+}
+
+.maya-tutorial-spotlight-label {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  padding: 3px 9px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--maya-tutorial-label-text);
+  background: var(--maya-tutorial-label-bg);
+  border-radius: 4px;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+
+/* Short targets (e.g. the deep-search toggle): float the label above the
+   highlight so it never covers the control's checkbox/text. */
+.maya-tutorial-spotlight--label-above .maya-tutorial-spotlight-label {
+  top: auto;
+  right: 0;
+  bottom: calc(100% + 6px);
+}
+
+/* Sidebar pointer callouts — label sits to the right with an arrow toward the icon */
+.maya-tutorial-spotlight--callout {
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 2px var(--maya-tutorial-highlight-ring);
+}
+
+.maya-tutorial-spotlight--callout .maya-tutorial-spotlight-label {
+  top: 50%;
+  right: auto;
+  left: calc(100% + 12px);
+  transform: translateY(-50%);
+  text-transform: none;
+  font-size: 0.78rem;
+  letter-spacing: 0;
+  padding: 5px 10px;
+}
+
+.maya-tutorial-spotlight--callout .maya-tutorial-spotlight-label::before {
+  content: "";
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 6px solid transparent;
+  border-right-color: var(--maya-tutorial-label-bg);
+}
+
+.maya-tutorial-card {
+  position: fixed;
+  z-index: 9500;
+  right: 24px;
+  bottom: 24px;
+  width: min(380px, calc(100vw - 48px));
+  padding: 20px 22px;
+  border-radius: 12px;
+  border: 1px solid var(--maya-tutorial-card-border);
+  background: var(--maya-tutorial-card-bg);
+  color: var(--maya-tutorial-title-color);
+  box-shadow: 0 12px 40px var(--maya-tutorial-card-shadow);
+  pointer-events: auto;
+  transition: right 0.25s ease, left 0.25s ease;
+}
+
+/* Shift left when a right-side drawer (settings, MCP) is open */
+.maya-tutorial-coach--side-menu-open .maya-tutorial-card {
+  right: calc(24px + min(480px, 100vw));
+}
+
+@media (max-width: 983px) {
+  .maya-tutorial-coach--side-menu-open .maya-tutorial-card {
+    right: auto;
+    left: calc(75px + 24px);
+    width: min(380px, calc(100vw - 75px - 48px));
+  }
+}
+
+.maya-tutorial-step-count {
+  margin: 0 0 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--maya-tutorial-step-color);
+}
+
+.maya-tutorial-card-title {
+  margin: 0 0 10px;
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--maya-tutorial-title-color);
+}
+
+.maya-tutorial-card-body {
+  margin: 0 0 18px;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--maya-tutorial-body-color);
+}
+
+.maya-tutorial-card-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.maya-tutorial-card-nav {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.maya-main-badge-tutorial {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: 999px;
+  background: var(--maya-tutorial-badge-bg);
+  color: var(--maya-tutorial-badge-text);
+  border: 1px solid var(--maya-tutorial-badge-border);
+}
+
+/* Phones: keep the coach card compact so it never covers half the screen,
+   and drop the top-bar callout labels below their icons so they stay on-screen. */
+@media (max-width: 640px) {
+  .maya-tutorial-card,
+  .maya-tutorial-coach--side-menu-open .maya-tutorial-card {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    width: auto;
+    padding: 14px 16px;
+    max-height: 48vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .maya-tutorial-step-count {
+    margin-bottom: 4px;
+  }
+
+  .maya-tutorial-card-title {
+    font-size: 1.02rem;
+    margin-bottom: 8px;
+  }
+
+  .maya-tutorial-card-body {
+    font-size: 0.85rem;
+    line-height: 1.45;
+    margin-bottom: 14px;
+  }
+
+  .maya-tutorial-card-actions {
+    gap: 8px;
+  }
+
+  /* Top-bar icons: show the callout label beneath the icon, arrow pointing up */
+  .maya-tutorial-spotlight--callout .maya-tutorial-spotlight-label {
+    top: calc(100% + 8px);
+    bottom: auto;
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+
+  .maya-tutorial-spotlight--callout .maya-tutorial-spotlight-label::before {
+    top: auto;
+    bottom: 100%;
+    right: 10px;
+    transform: none;
+    border: 6px solid transparent;
+    border-bottom-color: var(--maya-tutorial-label-bg);
+  }
+}

@@ -1,0 +1,45 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+mcp-servers/maya-papers/.env
+mcp-servers/maya-papers/.env.*
+!mcp-servers/maya-papers/.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+.venv/
+venv/
+/dist/
+/build/
+*.egg
+
+# GUI rebuild artifacts
+gui-maya/node_modules/
+
+# Runtime data (created when the app runs)
+data/maya_memory.sqlite
+data/user_uploads/
+data/mcp_settings.json
+data/llm_settings.json
+data/research_settings.json
+data/*.sqlite
+data/*.db
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Local logs and coverage
+*.log
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/

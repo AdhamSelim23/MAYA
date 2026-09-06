@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: maya
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # Memory/run saving stays OFF for the public deployment (no database needed).
+      - key: MAYA_MEMORY_ENABLED
+        value: "0"
+      # Bundled literature-search MCP server (also set in the Dockerfile).
+      - key: MAYA_MCP_COMMAND
+        value: "python -m maya_papers_mcp"
+      # --- Low-memory defaults so Team 2 PDF analysis survives the 512 MB free tier ---
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: MAYA_RESEARCHER_FULLTEXT_UNLIMITED
+        value: "0"
+      - key: MAYA_FULLTEXT_BODY_MAX_CHARS
+        value: "80000"
+      - key: MAYA_MAX_ANALYSIS_TASKS
+        value: "2"
+      - key: MAYA_MAX_PAPERS_TO_ANALYZE
+        value: "5"
+      - key: MAYA_GRADER_WORKERS
+        value: "2"
+      - key: MAYA_SCORER_WORKERS
+        value: "2"
+      # Do NOT set OPENAI_API_KEY or UNPAYWALL_EMAIL here — each visitor adds their own
+      # credentials in Settings and Database after opening the site.

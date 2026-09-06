@@ -1,0 +1,44 @@
+[project]
+name = "maya"
+version = "0.1.0"
+description = "Academic literature search multi-agent system (Team 1 research, Team 2 results)"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+keywords = ["literature-review", "research", "multi-agent", "langchain", "fastapi"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Framework :: FastAPI",
+    "Topic :: Scientific/Engineering",
+]
+dependencies = [
+    "langchain-core>=0.3.0",
+    "langchain-openai>=0.2.0",
+    "langgraph>=0.2.0",
+    "mcp>=1.0.0",
+    "python-dotenv>=1.0.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+gui = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+    "pymupdf>=1.24.0",
+]
+
+[project.scripts]
+maya-research = "maya.teams.research.run:main"
+maya-results = "maya.teams.results.run:main"
+maya-conductor = "maya.conductor.run:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

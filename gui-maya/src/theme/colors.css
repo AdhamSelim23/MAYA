@@ -1,0 +1,172 @@
+/**
+ * MAYA UI color tokens — edit these values to match your brand.
+ *
+ * File location: gui-maya/src/theme/colors.css
+ *
+ * Light theme:  :root[data-theme="light"]
+ * Dark theme:   :root[data-theme="dark"]
+ */
+
+:root[data-theme="light"] {
+  /* Page */
+  --maya-bg: #EFEFEF;
+  --maya-sidebar-bg: #DBDBDB;
+  --maya-text: #111111;
+  --maya-text-muted: #555555;
+
+  /* Panels & cards */
+  --maya-panel-bg: #d9d9d9;
+  --maya-panel-border: #cccccc;
+  --maya-panel-shadow: rgba(0, 0, 0, 0.06);
+
+  /* Main search box (light mode: white with border) */
+  --maya-search-bg: #ffffff;
+  --maya-search-border: #111111;
+  --maya-search-text: #111111;
+  --maya-search-placeholder: #888888;
+  --maya-search-divider: #cccccc;
+
+  /* Inputs inside panels */
+  --maya-input-bg: #f5f5f5;
+  --maya-input-border: #bbbbbb;
+  --maya-input-text: #111111;
+
+  /* Buttons */
+  --maya-btn-primary-bg: #d9d9d9;
+  --maya-btn-primary-text: #111111;
+  --maya-btn-primary-hover: #c9c9c9;
+  --maya-btn-ghost-text: #333333;
+
+  /* Badge */
+  --maya-badge-bg: #3b82f6;
+  --maya-badge-text: #ffffff;
+
+  /* Status indicators */
+  --maya-status-ok: #22c55e;
+  --maya-status-error: #ef4444;
+
+  /* Accent */
+  --maya-accent: #e63946;
+
+  /* Main landing page (Main_Page_Dark.png proportions) */
+  --maya-main-stack-width: 800px;
+  --maya-main-logo-height: 76px;
+  --maya-main-logo-tagline-gap: 10px;
+  --maya-main-grid-gap: 42px;
+  --maya-main-tagline: #555555;
+  --maya-main-tagline-size: 35px;
+  --maya-main-tagline-max-width: 1000px;
+  --maya-main-search-radius: 16px;
+  --maya-main-search-border: 2px solid #111111;
+  --maya-main-search-shadow: none;
+  --maya-main-search-input-min-height: 50px;
+  --maya-main-font-input: 17px;
+  --maya-main-font-footer: 13px;
+  --maya-search-thread-bg: #d9d9d9;
+  --maya-search-thread-text: #333333;
+  --maya-search-thread-placeholder: #888888;
+  --maya-search-submit-bg: #1a1a1a;
+
+  /* Plan columns */
+  --maya-column-divider: #999999;
+
+  /* Info / meta box */
+  --maya-meta-bg: #d9d9d9;
+
+  /* Tutorial coach */
+  --maya-tutorial-card-bg: #ffffff;
+  --maya-tutorial-card-border: #c9a800;
+  --maya-tutorial-card-shadow: rgba(0, 0, 0, 0.14);
+  --maya-tutorial-step-color: #8a6d00;
+  --maya-tutorial-title-color: #111111;
+  --maya-tutorial-body-color: #555555;
+  --maya-tutorial-highlight-ring: #c99700;
+  --maya-tutorial-highlight-fill: rgba(255, 214, 64, 0.2);
+  --maya-tutorial-label-bg: #ffe566;
+  --maya-tutorial-label-text: #1a1a1a;
+  --maya-tutorial-badge-bg: rgba(255, 214, 64, 0.28);
+  --maya-tutorial-badge-text: #7a6200;
+  --maya-tutorial-badge-border: rgba(180, 140, 0, 0.45);
+}
+
+:root[data-theme="dark"] {
+  /* Page — matched to Main_Page_Dark.png */
+  --maya-bg: #111F35;
+  --maya-sidebar-bg: #08152A;
+  --maya-text: #ffffff;
+  --maya-text-muted: #c5cdd9;
+
+  /* Panels & cards */
+  --maya-panel-bg: #1c2438;
+  --maya-panel-border: #2a3550;
+  --maya-panel-shadow: rgba(0, 0, 0, 0.35);
+
+  /* Main search box (white card on dark bg) */
+  --maya-search-bg: #ffffff;
+  --maya-search-border: transparent;
+  --maya-search-text: #111111;
+  --maya-search-placeholder: #a3a3a3;
+  --maya-search-divider: #e0e0e0;
+
+  /* Inputs inside panels */
+  --maya-input-bg: #252d45;
+  --maya-input-border: #3d4a6a;
+  --maya-input-text: #ffffff;
+
+  /* Buttons */
+  --maya-btn-primary-bg: #2a3550;
+  --maya-btn-primary-text: #ffffff;
+  --maya-btn-primary-hover: #354268;
+  --maya-btn-ghost-text: #cbd5e1;
+
+  /* Badge */
+  --maya-badge-bg: #7eb8da;
+  --maya-badge-text: #0d1117;
+
+  /* Status indicators */
+  --maya-status-ok: #22c55e;
+  --maya-status-error: #f87171;
+
+  /* Accent */
+  --maya-accent: #e63946;
+
+  /* Main landing page (Main_Page_Dark.png proportions) */
+  --maya-main-stack-width: 800px;
+  --maya-main-logo-height: 76px;
+  --maya-main-logo-tagline-gap: 10px;
+  --maya-main-grid-gap: 42px;
+  --maya-main-tagline: #ffffff;
+  --maya-main-tagline-size: 35px;
+  --maya-main-tagline-max-width: 1000px;
+  --maya-main-search-radius: 16px;
+  --maya-main-search-border: none;
+  --maya-main-search-shadow: none;
+  --maya-main-search-input-min-height: 50px;
+  --maya-main-font-input: 17px;
+  --maya-main-font-footer: 13px;
+  --maya-search-thread-bg: #d9d9d9;
+  --maya-search-thread-text: #333333;
+  --maya-search-thread-placeholder: #888888;
+  --maya-search-submit-bg: #333333;
+
+  /* Plan columns */
+  --maya-column-divider: #4a5568;
+
+  /* Info / meta box */
+  --maya-meta-bg: #1c2438;
+
+  /* Tutorial coach */
+  --maya-tutorial-card-bg: #1c2438;
+  --maya-tutorial-card-border: color-mix(in srgb, #6ea8fe 35%, transparent);
+  --maya-tutorial-card-shadow: rgba(0, 0, 0, 0.45);
+  --maya-tutorial-step-color: #f5d547;
+  --maya-tutorial-title-color: #ffffff;
+  --maya-tutorial-body-color: #c5cdd9;
+  --maya-tutorial-highlight-ring: #ffe566;
+  --maya-tutorial-highlight-fill: rgba(255, 229, 102, 0.1);
+  --maya-tutorial-label-bg: #ffe566;
+  --maya-tutorial-label-text: #1a1a1a;
+  --maya-tutorial-badge-bg: rgba(245, 213, 71, 0.15);
+  --maya-tutorial-badge-text: #f5d547;
+  --maya-tutorial-badge-border: rgba(245, 213, 71, 0.35);
+}

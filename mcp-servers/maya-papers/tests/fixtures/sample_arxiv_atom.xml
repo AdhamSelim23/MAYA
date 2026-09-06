@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
+  <entry>
+    <id>http://arxiv.org/abs/2401.12345v1</id>
+    <title>Efficient Transformers on Edge Devices</title>
+    <summary>We study quantization for edge deployment.</summary>
+    <published>2024-01-15T00:00:00Z</published>
+    <author><name>Ada Author</name></author>
+    <arxiv:doi>10.1000/xyz123</arxiv:doi>
+  </entry>
+</feed>
