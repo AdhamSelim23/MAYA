@@ -8,8 +8,12 @@ services:
     autoDeploy: true
     envVars:
       # Memory/run saving stays OFF for the public deployment (no database needed).
+      # Also enables client-credentials-only + sequential fulltext for low-RAM hosts.
       - key: MAYA_MEMORY_ENABLED
         value: "0"
+      # Team 2 / G3 stays ON (decoupled from memory).
+      - key: MAYA_TEAM2_ENABLED
+        value: "1"
       # Bundled literature-search MCP server (also set in the Dockerfile).
       - key: MAYA_MCP_COMMAND
         value: "python -m maya_papers_mcp"

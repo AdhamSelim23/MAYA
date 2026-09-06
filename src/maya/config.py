@@ -30,6 +30,7 @@ Team 1 research (MCP and limits):
   MAYA_MCP_READ_TIMEOUT_SEC   — MCP tool call timeout (default: 120; keep > ARXIV_MAX_FETCH_SEC)
 
 Team 2 results (analysis limits and MCP):
+  MAYA_TEAM2_ENABLED          — set to 0 to disable G3 paper analysis (default: 1)
   MAYA_MAX_ANALYSIS_TASKS     — max parallel Researcher tasks (default: 10)
   MAYA_MAX_PAPERS_PER_TASK    — papers per Researcher before batching up (default: 1)
   MAYA_MAX_PAPERS_TO_ANALYZE  — max papers offered at G3 (default: 12; 0 = unlimited)
@@ -39,6 +40,8 @@ Team 2 results (analysis limits and MCP):
 
 Conductor memory (SQLite):
   MAYA_MEMORY_ENABLED         — set to 0 to disable save-to-memory (default: 1)
+                              — also enables public/alpha mode: client credentials only
+                                and sequential fulltext (independent of Team 2)
   MAYA_MEMORY_PATH            — SQLite file path (default: ./data/maya_memory.sqlite)
   MAYA_MEMORY_RETRIEVE_LIMIT  — max prior records per retrieve (default: 5)
   MAYA_MEMORY_COMPACT_TOP_N   — top papers kept in compact storage (default: 5)
@@ -472,9 +475,15 @@ def get_g3_max_paper_selection() -> int | None:
 
 
 def is_team2_enabled() -> bool:
-    """When false (alpha/public build), G3 paper analysis is disabled."""
+    """
+    When false, G3 paper analysis is disabled.
 
-    return is_memory_enabled()
+    Controlled by ``MAYA_TEAM2_ENABLED`` (default on). Independent of
+    ``MAYA_MEMORY_ENABLED`` so public deploys can keep Team 2 while memory save is off.
+    """
+
+    raw = os.environ.get("MAYA_TEAM2_ENABLED", "1").strip().lower()
+    return raw not in {"0", "false", "no", "off"}
 
 
 def client_credentials_only() -> bool:
@@ -482,6 +491,7 @@ def client_credentials_only() -> bool:
     Public/alpha hosting: LLM and database credentials stay in the user's browser.
 
     The shared server must not read, write, or expose user secrets.
+    Tied to ``MAYA_MEMORY_ENABLED=0`` (public deploy default).
     """
 
     return not is_memory_enabled()
@@ -489,8 +499,10 @@ def client_credentials_only() -> bool:
 
 def alpha_sequential_fulltext() -> bool:
     """
-  When True (public/alpha build), Team 2 analyzes one full PDF at a time and
-  drops extracted text from graph state before loading the next paper.
+    When True (public/alpha build), Team 2 analyzes one full PDF at a time and
+    drops extracted text from graph state before loading the next paper.
+
+    Tied to ``MAYA_MEMORY_ENABLED=0`` (public deploy default), not Team 2 enablement.
     """
 
     return not is_memory_enabled()

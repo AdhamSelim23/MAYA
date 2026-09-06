@@ -163,7 +163,9 @@ def validate_g3_resume(
         raise ValueError("G3 resume must have confirmed=true")
 
     if not is_team2_enabled():
-        raise ValueError("Paper analysis is currently unavailable during the alpha build")
+        raise ValueError(
+            "Paper analysis is disabled (set MAYA_TEAM2_ENABLED=1 to enable Team 2 / G3)"
+        )
 
     selected_ids = payload.get("selected_candidate_ids") or []
     if len(selected_ids) < 1:
