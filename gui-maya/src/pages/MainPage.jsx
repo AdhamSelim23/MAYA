@@ -148,9 +148,9 @@ export default function MainPage({
       </div>
       <span
         className="maya-main-alpha"
-        title="Alpha 0.3.0 — you supply and pay for your own LLM API tokens. Runs are not saved to shared memory on the public host."
+        title="Alpha 0.3.1 — you supply and pay for your own LLM API tokens. Runs are not saved to shared memory on the public host."
       >
-        Alpha 0.3.0
+        Alpha 0.3.1
       </span>
     </div>
   );

@@ -1,6 +1,6 @@
 [project]
 name = "maya-papers-mcp"
-version = "0.3.0"
+version = "0.3.1"
 description = "Maya-compatible MCP server (arXiv search + Unpaywall full text)"
 readme = "README.md"
 license = { text = "MIT" }

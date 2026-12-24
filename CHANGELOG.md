@@ -2,7 +2,9 @@
 
 All notable changes to this MAYA publish bundle are documented here.
 
-## [Unreleased]
+## [0.3.1-alpha] — 2026-12-24
+
+Pre-release. Fixes how papers read from their abstract only are shown, and removes unused code.
 
 ### Fixed
 
