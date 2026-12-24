@@ -162,12 +162,15 @@ def build_paper_views(
     fulltext_cache: dict[str, FullPaperDocument],
     *,
     rank_order: list[str] | None = None,
+    find_pdf_links: bool = True,
 ) -> list[PaperViewEntry]:
     """
     Assemble per-paper reader payloads for the Conductor GUI.
 
     Includes analyses with status ``ok``, ``partial``, or ``failed`` (even with zero highlights).
     Order follows ``rank_order`` when provided, otherwise Team 1 relevance score.
+    Finding PDF links can take a slow online lookup per paper; ``find_pdf_links=False``
+    skips it.
     """
 
     usable = [a for a in analyses if a.get("analysis_status") in ("ok", "partial", "failed")]
@@ -193,7 +196,10 @@ def build_paper_views(
         sections = _sections_for_paper(doc, highlights)
 
         candidate = analysis["scored_paper"]["candidate"]
-        pdf_url, pdf_source = resolve_pdf_for_candidate(candidate)
+        access = access_from_analysis(analysis)
+        pdf_url, pdf_source = None, None
+        if find_pdf_links and access in ("full_pdf", "user_upload"):
+            pdf_url, pdf_source = resolve_pdf_for_candidate(candidate)
 
         entry: PaperViewEntry = {
             "candidate_id": cid,
@@ -203,8 +209,7 @@ def build_paper_views(
             "sections": sections,
             "highlights": highlights,
         }
-        access = access_from_analysis(analysis)
-        if pdf_url and access in ("full_pdf", "user_upload"):
+        if pdf_url:
             entry["pdf_url"] = pdf_url
             if pdf_source:
                 entry["pdf_source"] = pdf_source

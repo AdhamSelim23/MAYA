@@ -21,6 +21,7 @@ Security hardening, and easier use on your own computer.
 - Sessions could be replaced by choosing their id, and uploads were readable without the owner token after a restart.
 - Rate limits trusted an address written by the client.
 - Upload size was checked only after reading the whole file.
+- The page could report "Lost contact with the server" during paper analysis although the run was still going, because looking up PDF links on a rate-limited Semantic Scholar blocked it for minutes.
 - Error messages and logs could contain keys, request URLs, server paths or parts of upstream responses.
 - PDF downloads failed for papers with non-Latin titles, and in public mode for papers with a DOI.
 - Fresh installs picked up `mcp` 2.x, which the papers server does not support. Dependencies now have upper bounds.

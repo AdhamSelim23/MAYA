@@ -716,7 +716,9 @@ def get_paper_pdf(
         seen_urls.add(key)
         candidates.append((url.strip(), source))
 
-    if stored_pdf_url:
+    # Links to OpenAlex's own copies are stored without the key they need; the lookup
+    # below finds them again with it.
+    if stored_pdf_url and "content.openalex.org" not in stored_pdf_url.lower():
         _add_candidate(stored_pdf_url, "paper_view")
 
     overlay = papers_settings_overlay(client_mcp) if client_mcp else papers_client_context()
@@ -893,11 +895,18 @@ def _refresh_incremental_results(
     session: ConductorSession,
     tracker: ProgressTracker,
 ) -> None:
-    """Publish partial ``results_report`` while Team 2 researchers finish."""
+    """
+    Publish partial ``results_report`` while Team 2 researchers finish.
 
-    if session.state.get("phase") != "team2":
+    Call without the session lock: every status request needs it, so holding it
+    while the report is built would make the page think the server is gone.
+    """
+
+    with session._lock:
+        state = session.state
+    if state.get("phase") != "team2":
         return
-    research_report = session.state.get("research_report")
+    research_report = state.get("research_report")
     if not isinstance(research_report, dict):
         return
 
@@ -911,7 +920,8 @@ def _refresh_incremental_results(
         failed_tasks=failed_tasks,  # type: ignore[arg-type]
         papers_selected=tracker.papers_selected_total or len(analyses),
     )
-    session.state = {**session.state, "results_report": partial}
+    with session._lock:
+        session.state = {**session.state, "results_report": partial}
 
 
 def _run_job(
@@ -928,7 +938,7 @@ def _run_job(
         with session._lock:
             session.progress = progress
             session.state = update_search_timing(session.state, progress)
-            _refresh_incremental_results(session, tracker)
+        _refresh_incremental_results(session, tracker)
 
     def target() -> None:
         try:

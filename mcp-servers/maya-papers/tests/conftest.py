@@ -15,3 +15,10 @@ def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
         raise socket.gaierror("network access is disabled in tests")
 
     monkeypatch.setattr(socket, "getaddrinfo", refuse)
+
+
+@pytest.fixture(autouse=True)
+def _no_real_settings(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    """Never read the developer's own settings and keys from ``data/``."""
+
+    monkeypatch.setenv("MAYA_PAPERS_SETTINGS_PATH", str(tmp_path / "mcp_settings.json"))

@@ -219,7 +219,10 @@ def build_incremental_results_report(
         "notes_for_conductor": f"Incremental snapshot: {done}/{total} papers ready.",
         "incremental": True,
     }
-    paper_views = build_paper_views(analyses, fulltext_cache or {}, rank_order=None)
+    # Rebuilt after every step of the run, so it must stay fast: no online lookups.
+    paper_views = build_paper_views(
+        analyses, fulltext_cache or {}, rank_order=None, find_pdf_links=False
+    )
     if paper_views:
         report["paper_views"] = paper_views
     return report

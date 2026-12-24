@@ -28,6 +28,7 @@ _REF_FIELDS = (
     "citedPaper.externalIds,citedPaper.citationCount"
 )
 _REF_PAGE_SIZE = 100
+_OPTIONAL_MAX_WAIT_SEC = 5.0
 _REF_MAX_PAGES = 10
 
 
@@ -56,15 +57,27 @@ def _retry_after_sec(response: httpx.Response, *, attempt: int) -> float:
     return get_semantic_scholar_429_cooldown_sec() * (attempt + 1)
 
 
-def _fetch_graph_json(url: str, params: dict[str, str], headers: dict[str, str]) -> dict[str, Any]:
-    """GET a Graph API URL with global rate limit and 429 retries."""
+def _fetch_graph_json(
+    url: str,
+    params: dict[str, str],
+    headers: dict[str, str],
+    *,
+    optional: bool = False,
+) -> dict[str, Any]:
+    """
+    GET a Graph API URL with global rate limit and 429 retries.
+
+    ``optional`` requests are tried once and skipped during a cooldown: waiting out
+    retries can take minutes, for a result the caller can do without.
+    """
 
     timeout = get_http_timeout_sec()
-    max_attempts = get_semantic_scholar_max_retries()
+    max_attempts = 1 if optional else get_semantic_scholar_max_retries()
+    max_wait = _OPTIONAL_MAX_WAIT_SEC if optional else None
     last_exc: BaseException | None = None
 
     for attempt in range(max_attempts):
-        with semantic_scholar_rate_slot():
+        with semantic_scholar_rate_slot(max_wait):
             try:
                 with safe_client(timeout=timeout, headers=headers) as client:
                     response = client.get(url, params=params)
@@ -147,7 +160,7 @@ def fetch_semantic_scholar_by_doi(doi: str) -> dict[str, Any] | None:
     base = get_semantic_scholar_api_base()
     path_id = quote(f"DOI:{normalized}", safe="")
     params = {"fields": _SEARCH_FIELDS}
-    payload = _fetch_graph_json(f"{base}/paper/{path_id}", params, _s2_headers())
+    payload = _fetch_graph_json(f"{base}/paper/{path_id}", params, _s2_headers(), optional=True)
     if not payload:
         return None
     return _parse_paper_row(payload)

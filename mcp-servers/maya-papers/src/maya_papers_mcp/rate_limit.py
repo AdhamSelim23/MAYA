@@ -223,8 +223,12 @@ def _acquire_file_lock_for(lock_path: Path) -> int | None:
 
 
 @contextmanager
-def semantic_scholar_rate_slot() -> Iterator[None]:
-    """Reserve one Semantic Scholar request slot (cross-process when lock works)."""
+def semantic_scholar_rate_slot(max_wait: float | None = None) -> Iterator[None]:
+    """
+    Reserve one Semantic Scholar request slot (cross-process when lock works).
+
+    With ``max_wait``, raises ``TimeoutError`` instead of waiting out a longer cooldown.
+    """
 
     interval = get_semantic_scholar_min_interval_sec()
     handle = _acquire_file_lock_for(_S2_LOCK_PATH)
@@ -237,6 +241,8 @@ def semantic_scholar_rate_slot() -> Iterator[None]:
     try:
         next_allowed = _read_next_allowed(handle)
         now = time.time()
+        if max_wait is not None and next_allowed - now > max(max_wait, interval):
+            raise TimeoutError("Semantic Scholar is rate limited; skipped.")
         if now < next_allowed:
             time.sleep(next_allowed - now)
             now = time.time()
