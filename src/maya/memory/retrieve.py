@@ -5,7 +5,6 @@ Retrieve prior memory for a ``thread_id`` (Conductor-only caller).
 from __future__ import annotations
 
 import json
-from typing import Any
 
 from maya.config import get_memory_retrieve_limit
 from maya.memory.compact import build_briefing_text
@@ -103,39 +102,3 @@ def retrieve_memory(
         context["briefing_text"] = briefing
 
     return context
-
-
-def load_record_reports(record_id: str) -> dict[str, Any]:
-    """
-    Load full stored JSON blobs for one record (Conductor/debug).
-
-    Returns:
-        Dict with ``research_report`` and ``results_report`` keys (may be null).
-    """
-
-    rid = (record_id or "").strip()
-    if not rid:
-        raise ValueError("record_id is required")
-
-    with memory_connection() as conn:
-        row = conn.execute(
-            """
-            SELECT research_report_json, results_report_json
-            FROM memory_records WHERE record_id = ?
-            """,
-            (rid,),
-        ).fetchone()
-
-    if row is None:
-        raise ValueError(f"unknown record_id: {rid}")
-
-    def _parse(text: str | None) -> dict[str, Any] | None:
-        if not text:
-            return None
-        data = json.loads(text)
-        return data if isinstance(data, dict) else None
-
-    return {
-        "research_report": _parse(row["research_report_json"]),
-        "results_report": _parse(row["results_report_json"]),
-    }

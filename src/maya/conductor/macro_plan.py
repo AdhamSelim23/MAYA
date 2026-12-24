@@ -72,7 +72,7 @@ def should_run_team2(report: ResearchReport | None) -> bool:
     """
     Whether Team 2 should run after Team 1.
 
-    Matches architecture §E.2 and Team 2 ``should_skip_team2_setup``.
+    Matches Team 2 ``should_skip_team2_setup``.
     """
 
     if report is None:

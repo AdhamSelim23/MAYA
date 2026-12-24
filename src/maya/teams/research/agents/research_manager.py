@@ -56,7 +56,7 @@ def determine_report_status(
     search_tasks_planned: int,
 ) -> ResearchReportStatus:
     """
-    Pick report status per architecture section E.4.
+    Pick the report status from the run outcome.
     """
 
     if scored:

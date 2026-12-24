@@ -161,7 +161,7 @@ def truncate_fullpaper_sections(
     max_chars: int | None = None,
 ) -> FullPaperDocument:
     """
-    Truncate section text to a per-paper character budget (architecture §F.5).
+    Truncate section text to a per-paper character budget.
 
     Appends ``[truncated]`` when text is cut. Does not mutate the input dict.
     """

@@ -12,8 +12,6 @@ This repository ships runnable code and the root [README](../README.md). Long-fo
 | Config / env vars | [`src/maya/config.py`](../src/maya/config.py) module docstring |
 | Papers MCP tools | [`mcp-servers/maya-papers/README.md`](../mcp-servers/maya-papers/README.md) |
 
-Some Python modules still mention historical filenames such as `docs/team1-research-phase1-architecture.md`. Treat those as design notes from earlier phases; use the schema packages above as the current contract.
-
 ## Public Alpha behavior
 
 | Setting | Public default | Effect |

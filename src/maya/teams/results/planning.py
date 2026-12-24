@@ -1,7 +1,5 @@
 """
 Results Manager: build ``analysis_tasks`` from G3-selected papers (no LLM).
-
-Rules follow ``docs/team2-results-phase1-architecture.md`` section E.2.
 """
 
 from __future__ import annotations

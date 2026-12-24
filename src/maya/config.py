@@ -24,7 +24,6 @@ Team 1 research (MCP and limits):
   MAYA_AUTO_ENABLE_SEMANTIC_SCHOLAR — set to 1 to switch active provider to S2 when key is in .env (default: 0)
   SEMANTIC_SCHOLAR_MIN_INTERVAL_SEC — min gap between S2 calls (default: 1.0 with key)
   MAYA_MCP_TOOL_SEARCH        — MCP tool name for search (default: search_papers)
-  MAYA_MCP_TOOL_GET_BY_DOI    — MCP tool for DOI lookup (default: get_paper_by_doi)
   MAYA_MCP_COMMAND            — command to start MCP server (optional until Phase 3)
   MAYA_MCP_ARGS               — optional JSON array of extra CLI args (default: [])
   MAYA_PAPERS_USE_PROXY       — 1 = paper requests use HTTP(S)_PROXY (default: 0; ignored in public mode)
@@ -500,13 +499,6 @@ def get_mcp_tool_search() -> str:
     """MCP tool name for literature search."""
 
     return os.environ.get("MAYA_MCP_TOOL_SEARCH", "search_papers").strip() or "search_papers"
-
-
-def get_mcp_tool_get_by_doi() -> str:
-    """MCP tool name for fetching a paper by DOI."""
-
-    default = "get_paper_by_doi"
-    return os.environ.get("MAYA_MCP_TOOL_GET_BY_DOI", default).strip() or default
 
 
 def get_mcp_command() -> str | None:

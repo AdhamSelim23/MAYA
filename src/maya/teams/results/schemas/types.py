@@ -1,7 +1,6 @@
 """
 Typed data contracts for Team 2 (Results).
 
-These match ``docs/team2-results-phase1-architecture.md`` sections B and C.
 Team 1 types are imported for handoff; Team 2-only shapes are defined here.
 """
 

@@ -1,7 +1,6 @@
 """
 Typed data contracts for Team 1 (Research).
 
-These match ``docs/team1-research-phase1-architecture.md`` sections B and C.
 All structures are JSON-friendly dict shapes (TypedDict).
 """
 

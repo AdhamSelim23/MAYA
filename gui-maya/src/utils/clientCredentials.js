@@ -78,13 +78,6 @@ export function saveClientMcpSettings(payload) {
   });
 }
 
-/** True when the user has stored a Semantic Scholar API key (for deep search on alpha). */
-export function hasSemanticScholarApiKey(mcp = loadClientMcpSettings()) {
-  const cfg = mcp?.providers?.semantic_scholar;
-  if (!cfg || typeof cfg !== 'object') return false;
-  return Boolean(String(cfg.api_key || '').trim() || cfg.api_key_set);
-}
-
 /**
  * Force OpenAlex to be the only enabled database in stored MCP settings.
  *
