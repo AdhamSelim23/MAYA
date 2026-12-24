@@ -26,7 +26,7 @@ export default function SiteAccessPage({ onAuthenticated }) {
       <div className="maya-site-gate-card">
         <h1 className="maya-site-gate-title">MAYA access</h1>
         <p className="maya-site-gate-copy">
-          This public Alpha (0.3.1) requires a shared access code before research runs can use the
+          This public Alpha (0.3.2) requires a shared access code before research runs can use the
           API. You will still enter your own LLM key in Settings — token costs are yours.
         </p>
         <form className="maya-site-gate-form" onSubmit={handleSubmit}>

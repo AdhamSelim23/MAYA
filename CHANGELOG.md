@@ -2,7 +2,13 @@
 
 All notable changes to this MAYA publish bundle are documented here.
 
-## [Unreleased]
+## [0.3.2-alpha] — 2026-12-24
+
+Pre-release. Makes the first start on Windows and the paper selection page clearer.
+
+### Fixed
+
+- The Windows start command in the README could be refused, because Windows blocks downloaded scripts by default. The README now gives a command that works.
 
 ### Changed
 

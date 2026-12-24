@@ -4,7 +4,7 @@
 
 # MAYA — Literature Research Assistant (Alpha)
 
-**Version:** 0.3.1-alpha — see [CHANGELOG.md](CHANGELOG.md).
+**Version:** 0.3.2-alpha — see [CHANGELOG.md](CHANGELOG.md).
 
 > [!WARNING]
 > **This is a pre-release. Bugs can occur**, and features may change between versions. Check important results against the original papers. If something breaks, please [open an issue](../../issues) and leave out any API keys. For security problems, see [SECURITY.md](SECURITY.md).

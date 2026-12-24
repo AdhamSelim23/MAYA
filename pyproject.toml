@@ -1,6 +1,6 @@
 [project]
 name = "maya"
-version = "0.3.1"
+version = "0.3.2"
 description = "Academic literature search multi-agent system (Team 1 research, Team 2 results)"
 readme = "README.md"
 license = { text = "MIT" }

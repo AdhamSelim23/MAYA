@@ -103,7 +103,7 @@ app = FastAPI(
     lifespan=_lifespan,
     title="Maya Conductor API",
     description="Hub API: Team 1 research → Team 2 results → memory (G_confirm)",
-    version="0.3.1",
+    version="0.3.2",
 )
 
 
@@ -402,7 +402,7 @@ async def api_put_mcp_settings(
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "service": "conductor", "version": "0.3.1"}
+    return {"status": "ok", "service": "conductor", "version": "0.3.2"}
 
 
 @app.get("/api/auth/status")
