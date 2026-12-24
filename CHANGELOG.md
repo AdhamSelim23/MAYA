@@ -20,6 +20,7 @@ Security hardening, and easier use on your own computer.
 - A saved key could be sent to a different server by changing only the base URL or a database's API URL, in the settings or when starting or resuming a run.
 - Sessions could be replaced by choosing their id, and uploads were readable without the owner token after a restart.
 - Rate limits trusted an address written by the client.
+- The start scripts stopped after creating `.env` and had to be run twice the first time.
 - In local mode, uploaded PDFs were listed in the results but never analysed.
 - Upload size was checked only after reading the whole file.
 - The page could report "Lost contact with the server" during paper analysis although the run was still going, because looking up PDF links on a rate-limited Semantic Scholar blocked it for minutes.

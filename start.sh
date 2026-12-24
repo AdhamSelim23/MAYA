@@ -5,13 +5,12 @@ set -e
 cd "$(dirname "$0")"
 
 if [ ! -f .env ]; then
-  if [ -f .env.example ]; then
-    cp .env.example .env
-    echo "Created .env from .env.example — run ./start.sh again, then add your keys in the app."
+  if [ ! -f .env.example ]; then
+    echo "Missing .env and .env.example — download MAYA again, or create .env yourself."
     exit 1
   fi
-  echo "Missing .env — copy .env.example to .env and configure it first."
-  exit 1
+  cp .env.example .env
+  echo "Created .env with the default settings. Add your keys in the app."
 fi
 
 VENV=".venv"

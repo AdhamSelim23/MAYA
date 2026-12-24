@@ -6,13 +6,12 @@ Set-Location -Path $PSScriptRoot
 $envFile = Join-Path $PSScriptRoot ".env"
 if (-not (Test-Path $envFile)) {
     $example = Join-Path $PSScriptRoot ".env.example"
-    if (Test-Path $example) {
-        Copy-Item $example $envFile
-        Write-Host "Created .env from .env.example - run start.ps1 again, then add your keys in the app."
+    if (-not (Test-Path $example)) {
+        Write-Host "Missing .env and .env.example - download MAYA again, or create .env yourself."
         exit 1
     }
-    Write-Host "Missing .env - copy .env.example to .env and configure it first."
-    exit 1
+    Copy-Item $example $envFile
+    Write-Host "Created .env with the default settings. Add your keys in the app."
 }
 
 $venv = Join-Path $PSScriptRoot ".venv"
