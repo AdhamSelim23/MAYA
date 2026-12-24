@@ -42,7 +42,21 @@ def _route_after_plan(state: Team2GraphState) -> list[Send] | str:
         "selected_papers": state.get("selected_papers") or [],
         "research_report": state.get("research_report"),
     }
-    return [Send("researcher", {"analysis_task": task, **context}) for task in tasks]
+    uploads = {
+        key: state.get(key) or {} for key in ("user_upload_fulltext", "user_upload_pdf_paths")
+    }
+
+    def for_task(task: AnalysisTask) -> dict[str, Any]:
+        """Uploaded papers of this task only: their text can be large."""
+
+        return {
+            key: {cid: items[cid] for cid in task["candidate_ids"] if cid in items}
+            for key, items in uploads.items()
+        }
+
+    return [
+        Send("researcher", {"analysis_task": task, **context, **for_task(task)}) for task in tasks
+    ]
 
 
 def build_execute_graph(

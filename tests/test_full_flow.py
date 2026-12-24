@@ -23,12 +23,15 @@ class FakeModel:
     """Answers each agent with the JSON it asks for, recognised by its system prompt."""
 
     keys: set[str] = set()
+    full_texts: list[str] = []
 
     def __init__(self, **kwargs) -> None:
         self.keys.add(str(kwargs.get("api_key")))
 
     def invoke(self, messages):
         system, user = str(messages[0].content), str(messages[1].content)
+        if "Researcher" in system:
+            self.full_texts.append(user.partition('"full_text":')[2])
         ids = list(dict.fromkeys(re.findall(r'"candidate_id": "([^"]+)"', user)))
         if "Prompt Handler" in system:
             reply = {
@@ -46,7 +49,17 @@ class FakeModel:
         elif "Scorer" in system:
             reply = {"scores": [{"candidate_id": c, "criterion_scores": {"c1": 0.9}} for c in ids]}
         elif "Researcher" in system:
-            reply = {"executive_summary": "It works.", "sections_read": [], "highlights": []}
+            full_text = user.partition('"full_text":')[2]
+            before = full_text.partition("A short study of things.")[0]
+            sections = re.findall(r"### \[([^\]]+)\]", before)
+            quote = {
+                "section_id": sections[-1] if sections else "",
+                "quote": "A short study of things.",
+                "what_it_is": "finding",
+                "why_relevant": "fits",
+            }
+            found = [quote] if quote["quote"] in full_text else []
+            reply = {"executive_summary": "It works.", "sections_read": [], "highlights": found}
         elif "Draft Generator" in system:
             reply = {"draft_markdown": "# Draft", "ranked_papers": []}
         elif "Research Manager" in system:
@@ -77,6 +90,7 @@ def fake_world(monkeypatch: pytest.MonkeyPatch) -> None:
         }
 
     FakeModel.keys = set()
+    FakeModel.full_texts = []
     monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeModel)
     monkeypatch.setattr("maya.teams.research.mcp.search.call_tool", papers_server)
     monkeypatch.setattr("maya.teams.results.mcp.fetch.call_results_tool", papers_server)
@@ -133,6 +147,12 @@ def _run(client, *, public: bool) -> tuple[str, dict, dict]:
 def _check_results(client, sid: str, headers: dict, data: dict, mine: str) -> None:
     analysed = {view["candidate_id"] for view in data["results_report"]["paper_views"]}
     assert mine in analysed and len(analysed) == 2
+    upload = next(v for v in data["results_report"]["paper_views"] if v["candidate_id"] == mine)
+    assert upload["analysis_status"] == "ok", upload.get("error")
+    assert upload["fulltext_access"] == "user_upload" and upload["executive_summary"]
+    assert [h["quote"] for h in upload["highlights"]] == ["A short study of things."]
+    # The researcher was given the text of the PDF, not just its title.
+    assert any("A short study of things." in text for text in FakeModel.full_texts)
     for name in ("run-report.pdf", "token-usage.pdf"):
         url = f"/api/conductor/{sid}/{name}"
         response = client.get(url, headers=headers)
