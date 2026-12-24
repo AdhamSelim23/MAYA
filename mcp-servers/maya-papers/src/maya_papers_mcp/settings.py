@@ -5,13 +5,14 @@ Runtime MCP database settings shared by Conductor and maya-papers MCP server.
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 from typing import Any
 
+from maya_papers_mcp.runtime_env import getenv, overlay_settings
+
 
 def _settings_path() -> Path:
-    raw = (os.environ.get("MAYA_PAPERS_SETTINGS_PATH") or "").strip()
+    raw = (getenv("MAYA_PAPERS_SETTINGS_PATH") or "").strip()
     if raw:
         return Path(raw)
     return Path(__file__).resolve().parents[4] / "data" / "mcp_settings.json"
@@ -19,6 +20,12 @@ def _settings_path() -> Path:
 
 def load_runtime_settings() -> dict[str, Any]:
     """Load settings JSON; fall back to OpenAlex defaults."""
+
+    isolated, bound = overlay_settings()
+    if bound is not None:
+        return bound
+    if isolated:
+        return _default_runtime_settings()
 
     path = _settings_path()
     if not path.is_file():
@@ -88,7 +95,7 @@ def enabled_source_ids() -> list[str]:
 
 
 def active_source_id() -> str:
-    env = (os.environ.get("MAYA_PAPERS_SEARCH_SOURCES") or "").strip()
+    env = (getenv("MAYA_PAPERS_SEARCH_SOURCES") or "").strip()
     if env:
         parts = [part.strip() for part in env.split(",") if part.strip()]
         if parts:

@@ -27,6 +27,7 @@ from maya_papers_mcp.normalize import (
 )
 from maya_papers_mcp.query_keywords import compose_arxiv_search_query, extract_search_keywords
 from maya_papers_mcp.rate_limit import arxiv_rate_slot, bump_arxiv_cooldown, wait_for_arxiv
+from maya_papers_mcp.safe_http import describe_error, safe_client
 
 
 def _arxiv_api_url() -> str:
@@ -126,11 +127,11 @@ def _fetch_atom_xml(params: dict[str, str]) -> str:
         if time.monotonic() >= deadline:
             raise TimeoutError(
                 f"arXiv fetch exceeded {get_arxiv_max_fetch_sec():.0f}s budget "
-                f"(last error: {last_exc})"
+                f"(last error: {describe_error(last_exc) if last_exc else 'none'})"
             )
         with arxiv_rate_slot():
             try:
-                with httpx.Client(timeout=timeout, headers=headers) as client:
+                with safe_client(timeout=timeout, headers=headers) as client:
                     response = client.get(_arxiv_api_url(), params=params)
             except (httpx.TimeoutException, httpx.ReadTimeout, httpx.ConnectError) as exc:
                 last_exc = exc

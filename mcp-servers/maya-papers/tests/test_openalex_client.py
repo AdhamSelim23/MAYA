@@ -39,7 +39,7 @@ def test_parse_work_row() -> None:
     assert record["source_db"] == "openalex"
 
 
-@patch("maya_papers_mcp.openalex_client.httpx.Client")
+@patch("maya_papers_mcp.safe_http.httpx.Client")
 @patch("maya_papers_mcp.openalex_client.get_openalex_api_key", return_value="secret-key")
 def test_search_sends_api_key_query_param(mock_key, mock_client_cls) -> None:
     response = MagicMock()

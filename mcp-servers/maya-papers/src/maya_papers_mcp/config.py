@@ -7,8 +7,14 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from maya_papers_mcp.runtime_env import getenv
+
 
 def _load_dotenv() -> None:
+    # Public hosting: the parent passes an explicit environment, and server secrets
+    # in a ``.env`` file must not be picked up on a visitor's behalf.
+    if os.environ.get("MAYA_PAPERS_NO_DOTENV") == "1":
+        return
     try:
         from dotenv import load_dotenv
     except ImportError:
@@ -29,7 +35,7 @@ _load_dotenv()
 
 
 def get_unpaywall_email() -> str:
-    email = (os.environ.get("UNPAYWALL_EMAIL") or "").strip()
+    email = (getenv("UNPAYWALL_EMAIL") or "").strip()
     if not email:
         raise ValueError(
             "UNPAYWALL_EMAIL is required for Unpaywall API "
@@ -41,7 +47,7 @@ def get_unpaywall_email() -> str:
 def get_arxiv_min_interval_sec() -> float:
     """Minimum seconds between arXiv HTTP requests (global lock; default 6s)."""
 
-    raw = os.environ.get("ARXIV_MIN_INTERVAL_SEC", "6.0").strip()
+    raw = getenv("ARXIV_MIN_INTERVAL_SEC", "6.0").strip()
     try:
         return max(3.0, float(raw))
     except ValueError:
@@ -49,7 +55,7 @@ def get_arxiv_min_interval_sec() -> float:
 
 
 def get_http_timeout_sec() -> float:
-    raw = os.environ.get("HTTP_TIMEOUT_SEC", "60").strip()
+    raw = getenv("HTTP_TIMEOUT_SEC", "60").strip()
     try:
         return max(5.0, float(raw))
     except ValueError:
@@ -59,7 +65,7 @@ def get_http_timeout_sec() -> float:
 def get_arxiv_max_fetch_sec() -> float:
     """Wall-clock cap per arXiv request (retries + rate-limit sleeps)."""
 
-    raw = os.environ.get("ARXIV_MAX_FETCH_SEC", "90").strip()
+    raw = getenv("ARXIV_MAX_FETCH_SEC", "90").strip()
     try:
         return max(10.0, min(180.0, float(raw)))
     except ValueError:
@@ -67,7 +73,7 @@ def get_arxiv_max_fetch_sec() -> float:
 
 
 def get_arxiv_max_retries() -> int:
-    raw = os.environ.get("ARXIV_MAX_RETRIES", "5").strip()
+    raw = getenv("ARXIV_MAX_RETRIES", "5").strip()
     try:
         return max(1, min(5, int(raw)))
     except ValueError:
@@ -77,7 +83,7 @@ def get_arxiv_max_retries() -> int:
 def get_arxiv_429_cooldown_sec() -> float:
     """Extra global cooldown after arXiv returns HTTP 429."""
 
-    raw = os.environ.get("ARXIV_429_COOLDOWN_SEC", "30").strip()
+    raw = getenv("ARXIV_429_COOLDOWN_SEC", "30").strip()
     try:
         return max(10.0, float(raw))
     except ValueError:
@@ -91,7 +97,7 @@ def get_fulltext_body_max_chars() -> int | None:
     ``0`` or unset unlimited env → ``None`` (no body truncation).
     """
 
-    raw = os.environ.get("MAYA_FULLTEXT_BODY_MAX_CHARS", "120000").strip()
+    raw = getenv("MAYA_FULLTEXT_BODY_MAX_CHARS", "120000").strip()
     if raw == "0":
         return None
     try:
@@ -101,7 +107,7 @@ def get_fulltext_body_max_chars() -> int | None:
 
 
 def get_pdf_max_bytes() -> int:
-    raw = os.environ.get("PDF_MAX_MB", "25").strip()
+    raw = getenv("PDF_MAX_MB", "25").strip()
     try:
         mb = max(1, int(raw))
     except ValueError:
@@ -111,25 +117,25 @@ def get_pdf_max_bytes() -> int:
 
 def get_user_agent() -> str:
     default = "MayaPapersMCP/0.1 (academic research)"
-    return (os.environ.get("ARXIV_USER_AGENT") or default).strip() or default
+    return (getenv("ARXIV_USER_AGENT") or default).strip() or default
 
 
 def get_arxiv_api_url() -> str:
-    raw = (os.environ.get("ARXIV_API_URL") or "").strip()
+    raw = (getenv("ARXIV_API_URL") or "").strip()
     if raw:
         return raw.rstrip("/")
     return "https://export.arxiv.org/api/query"
 
 
 def get_semantic_scholar_api_url() -> str:
-    raw = (os.environ.get("SEMANTIC_SCHOLAR_API_URL") or "").strip()
+    raw = (getenv("SEMANTIC_SCHOLAR_API_URL") or "").strip()
     if raw:
         return raw.rstrip("/")
     return "https://api.semanticscholar.org/graph/v1"
 
 
 def get_semantic_scholar_api_key() -> str:
-    env = (os.environ.get("SEMANTIC_SCHOLAR_API_KEY") or "").strip()
+    env = (getenv("SEMANTIC_SCHOLAR_API_KEY") or "").strip()
     if env:
         return env
     try:
@@ -152,7 +158,7 @@ def get_semantic_scholar_min_interval_sec() -> float:
     Override with ``SEMANTIC_SCHOLAR_MIN_INTERVAL_SEC``.
     """
 
-    raw = os.environ.get("SEMANTIC_SCHOLAR_MIN_INTERVAL_SEC", "").strip()
+    raw = getenv("SEMANTIC_SCHOLAR_MIN_INTERVAL_SEC", "").strip()
     if raw:
         try:
             return max(1.0, float(raw))
@@ -165,7 +171,7 @@ def get_semantic_scholar_min_interval_sec() -> float:
 
 def get_semantic_scholar_429_cooldown_sec() -> float:
     default = "10" if semantic_scholar_api_key_configured() else "20"
-    raw = os.environ.get("SEMANTIC_SCHOLAR_429_COOLDOWN_SEC", default).strip()
+    raw = getenv("SEMANTIC_SCHOLAR_429_COOLDOWN_SEC", default).strip()
     try:
         return max(5.0, float(raw))
     except ValueError:
@@ -173,7 +179,7 @@ def get_semantic_scholar_429_cooldown_sec() -> float:
 
 
 def get_semantic_scholar_max_retries() -> int:
-    raw = os.environ.get("SEMANTIC_SCHOLAR_MAX_RETRIES", "5").strip()
+    raw = getenv("SEMANTIC_SCHOLAR_MAX_RETRIES", "5").strip()
     try:
         return max(2, min(8, int(raw)))
     except ValueError:
@@ -181,14 +187,14 @@ def get_semantic_scholar_max_retries() -> int:
 
 
 def get_openalex_api_url() -> str:
-    raw = (os.environ.get("OPENALEX_API_URL") or "").strip()
+    raw = (getenv("OPENALEX_API_URL") or "").strip()
     if raw:
         return raw.rstrip("/")
     return "https://api.openalex.org"
 
 
 def get_openalex_mailto() -> str:
-    env = (os.environ.get("OPENALEX_MAILTO") or "").strip()
+    env = (getenv("OPENALEX_MAILTO") or "").strip()
     if env:
         return env
     try:
@@ -222,7 +228,7 @@ def _sanitize_openalex_api_key(key: str) -> str:
 
 
 def get_openalex_api_key() -> str:
-    env = _sanitize_openalex_api_key(os.environ.get("OPENALEX_API_KEY") or "")
+    env = _sanitize_openalex_api_key(getenv("OPENALEX_API_KEY") or "")
     if env:
         return env
     try:

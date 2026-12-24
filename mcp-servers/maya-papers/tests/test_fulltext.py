@@ -51,6 +51,11 @@ def test_resolve_pdf_url_unpaywall(monkeypatch: pytest.MonkeyPatch) -> None:
         }
 
     monkeypatch.setattr("maya_papers_mcp.fulltext.lookup_doi", fake_lookup)
+    monkeypatch.setattr(
+        "maya_papers_mcp.fulltext.fetch_semantic_scholar_by_doi",
+        lambda _doi: None,
+    )
+    monkeypatch.setattr("maya_papers_mcp.fulltext.fetch_arxiv_by_doi", lambda _doi: None)
     pdf, source, abstract = resolve_pdf_url(doi="10.1000/xyz")
     assert pdf == "https://example.org/paper.pdf"
     assert source == "unpaywall"
@@ -82,6 +87,11 @@ def test_resolve_pdf_url_falls_back_to_openalex(monkeypatch: pytest.MonkeyPatch)
 
     monkeypatch.setattr("maya_papers_mcp.fulltext.lookup_doi", fake_lookup)
     monkeypatch.setattr("maya_papers_mcp.fulltext.fetch_openalex_by_doi", fake_openalex)
+    monkeypatch.setattr(
+        "maya_papers_mcp.fulltext.fetch_semantic_scholar_by_doi",
+        lambda _doi: None,
+    )
+    monkeypatch.setattr("maya_papers_mcp.fulltext.fetch_arxiv_by_doi", lambda _doi: None)
     monkeypatch.setattr(
         "maya_papers_mcp.fulltext.fulltext_fallback_provider_ids",
         lambda: ["openalex", "semantic_scholar", "arxiv"],

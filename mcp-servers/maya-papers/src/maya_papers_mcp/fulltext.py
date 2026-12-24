@@ -7,8 +7,6 @@ from __future__ import annotations
 import re
 from typing import Any
 
-import httpx
-
 from maya_papers_mcp.arxiv_client import fetch_arxiv_by_doi, fetch_arxiv_by_id
 from maya_papers_mcp.config import (
     get_fulltext_body_max_chars,
@@ -35,12 +33,17 @@ from maya_papers_mcp.openalex_client import (
     openalex_short_work_id,
     reconstruct_openalex_abstract,
 )
+from maya_papers_mcp.safe_http import describe_error, safe_client, safe_download
 from maya_papers_mcp.semantic_scholar_client import fetch_semantic_scholar_by_doi
 from maya_papers_mcp.settings import fulltext_fallback_provider_ids
 from maya_papers_mcp.unpaywall_client import lookup_doi
 
 _HTML_URL_RE = re.compile(r"\.html?$", re.IGNORECASE)
 _MIN_ALTERNATE_BODY_CHARS = 200
+
+
+class PdfLimitError(ValueError):
+    """The PDF is larger than the caller allows."""
 
 
 def _url_path_lower(url: str) -> str:
@@ -216,7 +219,8 @@ def collect_pdf_url_candidates(
                     "arxiv",
                     abstract or None,
                 )
-        except LookupError:
+        except Exception:
+            # Unpaywall being down or unconfigured must not hide other sources.
             pass
 
         _collect_database_provider_candidates(doi, candidates, seen_urls)
@@ -265,23 +269,12 @@ def resolve_pdf_url(
 def download_bytes(url: str) -> bytes:
     """Download raw bytes with size cap."""
 
-    headers = {"User-Agent": get_user_agent()}
-    max_bytes = get_pdf_max_bytes()
-    with httpx.Client(
+    return safe_download(
+        url,
+        max_bytes=get_pdf_max_bytes(),
         timeout=get_http_timeout_sec(),
-        headers=headers,
-        follow_redirects=True,
-    ) as client:
-        with client.stream("GET", url) as response:
-            response.raise_for_status()
-            chunks: list[bytes] = []
-            total = 0
-            for chunk in response.iter_bytes():
-                total += len(chunk)
-                if total > max_bytes:
-                    raise ValueError(f"Download exceeds limit ({max_bytes} bytes)")
-                chunks.append(chunk)
-    return b"".join(chunks)
+        user_agent=get_user_agent(),
+    ).data
 
 
 def download_pdf(url: str) -> bytes:
@@ -354,7 +347,7 @@ def fetch_europepmc_fulltext_by_doi(doi: str) -> tuple[str, str | None] | None:
     timeout = get_http_timeout_sec()
     headers = {"User-Agent": get_user_agent(), "Accept": "application/json"}
     try:
-        with httpx.Client(timeout=timeout, headers=headers, follow_redirects=True) as client:
+        with safe_client(timeout=timeout, headers=headers, follow_redirects=True) as client:
             search = client.get(
                 f"{base}/search",
                 params={"query": f"DOI:{normalized}", "format": "json", "pageSize": 1},
@@ -502,7 +495,7 @@ def _fetch_alternate_fulltext(
             if body.strip():
                 return body.strip(), source, abstract or abstract_hint
         except Exception as exc:
-            errors.append(f"{source}: {exc}")
+            errors.append(f"{source}: {describe_error(exc)}")
             continue
 
     merged = _collect_provider_abstract_text(normalized)
@@ -538,14 +531,34 @@ def _build_fulltext_from_body(
     )
 
 
-def extract_page_texts_from_pdf(pdf_bytes: bytes) -> list[str]:
-    """Extract plain text per PDF page using PyMuPDF."""
+def extract_page_texts_from_pdf(
+    pdf_bytes: bytes,
+    *,
+    max_pages: int | None = None,
+    max_chars: int | None = None,
+) -> list[str]:
+    """
+    Extract plain text per PDF page using PyMuPDF.
+
+    ``max_pages`` / ``max_chars`` raise ``PdfLimitError`` instead of truncating, so
+    a caller never analyzes part of a document without knowing.
+    """
 
     import fitz  # pymupdf
 
     doc = fitz.open(stream=pdf_bytes, filetype="pdf")
     try:
-        return [page.get_text("text") for page in doc]
+        if max_pages is not None and doc.page_count > max_pages:
+            raise PdfLimitError(f"PDF has more than {max_pages} pages")
+        texts: list[str] = []
+        total = 0
+        for page in doc:
+            text = page.get_text("text")
+            total += len(text)
+            if max_chars is not None and total > max_chars:
+                raise PdfLimitError(f"PDF contains more than {max_chars} characters of text")
+            texts.append(text)
+        return texts
     finally:
         doc.close()
 
@@ -591,7 +604,7 @@ def fetch_fulltext(
             page_texts = extract_page_texts_from_pdf(pdf_bytes)
             body = "\n\n".join(page_texts).strip()
             if not body.strip():
-                errors.append(f"{source}: PDF contained no extractable text ({pdf_url})")
+                errors.append(f"{source}: PDF contained no extractable text")
                 continue
 
             display_title = (title or "").strip() or "Full text"
@@ -612,7 +625,7 @@ def fetch_fulltext(
                     max_chars=body_cap,
                 )
             if not sections:
-                errors.append(f"{source}: no sections produced from PDF ({pdf_url})")
+                errors.append(f"{source}: no sections produced from PDF")
                 continue
 
             return maya_fulltext_paper(
@@ -621,7 +634,7 @@ def fetch_fulltext(
                 source=source,
             )
         except Exception as exc:
-            errors.append(f"{source}: {exc} ({pdf_url})")
+            errors.append(f"{source}: {describe_error(exc)}")
             continue
 
     if doi:
@@ -641,7 +654,7 @@ def fetch_fulltext(
                     max_section_chars=max_section_chars,
                 )
         except Exception as exc:
-            errors.append(f"alternate: {exc}")
+            errors.append(f"alternate: {describe_error(exc)}")
 
     if not candidates and not errors:
         raise LookupError(

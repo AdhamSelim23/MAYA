@@ -43,7 +43,7 @@ def test_search_semantic_scholar_retries_after_429(monkeypatch: pytest.MonkeyPat
                 return FakeResponse(429)
             return FakeResponse(200)
 
-    monkeypatch.setattr("maya_papers_mcp.semantic_scholar_client.httpx.Client", FakeClient)
+    monkeypatch.setattr("maya_papers_mcp.safe_http.httpx.Client", FakeClient)
 
     @contextmanager
     def _noop_slot() -> object:

@@ -2,7 +2,7 @@
 
 Maya-compatible stdio MCP server for academic papers:
 
-- **arXiv** — `search_papers` (keyword search + metadata)
+- **OpenAlex, arXiv, Semantic Scholar** — `search_papers` (keyword search + metadata, one active source)
 - **Unpaywall** — `get_paper_by_doi`, open-access PDF resolution for `get_paper_fulltext`
 
 ## Install
@@ -34,15 +34,15 @@ PDF_MAX_MB=25
 
 | Tool | Description |
 |------|-------------|
-| `search_papers` | arXiv search (`query`, `limit`; `tags` ignored in MVP) |
+| `search_papers` | Search the active source (`query`, `limit`; `tags` ignored) |
 | `get_paper_by_doi` | Unpaywall metadata + arXiv abstract enrichment |
-| `get_paper_fulltext` | OA PDF via Unpaywall or arXiv; PyMuPDF text extraction |
+| `get_paper_fulltext` | OA PDF via Unpaywall, arXiv or the databases; PyMuPDF text extraction |
 
 ## Limitations
 
-- Search is **arXiv-only** (strong for CS/physics/math preprints).
+- Every request goes through `safe_http.py`: only http(s), only public addresses (checked again on each redirect), with size and time limits. `HTTP_PROXY`/`HTTPS_PROXY` are not used, and API mirrors on private addresses are refused.
 - Unpaywall requires a **valid DOI** for publisher OA PDFs.
-- Parallel Maya search tasks (`MAYA_MAX_SEARCH_TASKS` up to 6) each start a new MCP process; arXiv recommends ≥3s between requests — use `ARXIV_MIN_INTERVAL_SEC` and consider lowering `MAYA_MAX_SEARCH_TASKS` to 2–3.
+- Parallel Maya search tasks (`MAYA_MAX_SEARCH_TASKS` up to 6) share one MCP process and run one at a time; arXiv recommends ≥3s between requests — use `ARXIV_MIN_INTERVAL_SEC` and consider lowering `MAYA_MAX_SEARCH_TASKS` to 2–3.
 - PDF text extraction quality varies; some papers may fail full-text fetch.
 
 ## Run standalone
@@ -59,4 +59,4 @@ pip install -e ".[dev]"
 pytest -q
 ```
 
-Tests mock HTTP (no live arXiv/Unpaywall in CI).
+Tests never use the network: `tests/conftest.py` blocks name resolution.

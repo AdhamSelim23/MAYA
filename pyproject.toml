@@ -16,19 +16,20 @@ classifiers = [
     "Topic :: Scientific/Engineering",
 ]
 dependencies = [
-    "langchain-core>=0.3.0",
-    "langchain-openai>=0.2.0",
-    "langgraph>=0.2.0",
-    "mcp>=1.0.0",
-    "python-dotenv>=1.0.0",
+    "langchain-core>=0.3.0,<2",
+    "langchain-openai>=0.2.0,<2",
+    "langgraph>=0.2.0,<2",
+    "mcp>=1.23,<2",
+    "python-dotenv>=1.0.0,<2",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "httpx>=0.27.0", "ruff>=0.8"]
+dev = ["pytest>=8.0", "httpx>=0.27.0,<1", "ruff>=0.8"]
 gui = [
-    "fastapi>=0.110",
-    "uvicorn[standard]>=0.27",
-    "pymupdf>=1.24.0",
+    "fastapi>=0.110,<1",
+    "uvicorn[standard]>=0.27,<1",
+    "python-multipart>=0.0.18",
+    "pymupdf>=1.24.0,<3",
 ]
 
 [project.scripts]
@@ -45,7 +46,7 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "mcp-servers/maya-papers/tests"]
-pythonpath = ["src", "mcp-servers/maya-papers/src"]
+pythonpath = ["src", "mcp-servers/maya-papers/src", "tests"]
 addopts = "-q"
 
 [tool.ruff]

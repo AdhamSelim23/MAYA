@@ -43,7 +43,7 @@ class _MockClient:
 
 def test_lookup_doi(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("UNPAYWALL_EMAIL", "test@example.com")
-    monkeypatch.setattr("maya_papers_mcp.unpaywall_client.httpx.Client", _MockClient)
+    monkeypatch.setattr("maya_papers_mcp.safe_http.httpx.Client", _MockClient)
 
     out = lookup_doi("10.1000/xyz123")
     assert out["pdf_url"].endswith(".pdf")

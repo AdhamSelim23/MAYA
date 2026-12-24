@@ -8,10 +8,9 @@ import time
 from typing import Any
 from urllib.parse import parse_qs, quote, urlencode, urlparse, urlunparse
 
-import httpx
-
 from maya_papers_mcp.config import get_http_timeout_sec, get_openalex_api_key, get_openalex_mailto
 from maya_papers_mcp.normalize import maya_paper_record, normalize_doi
+from maya_papers_mcp.safe_http import safe_client
 from maya_papers_mcp.settings import provider_config
 
 OPENALEX_CONTENT_BASE = "https://content.openalex.org"
@@ -74,7 +73,7 @@ def search_openalex(query: str, limit: int) -> list[dict[str, Any]]:
     last_exc: BaseException | None = None
     for attempt in range(2):
         try:
-            with httpx.Client(timeout=timeout, headers={"Accept": "application/json"}) as client:
+            with safe_client(timeout=timeout, headers={"Accept": "application/json"}) as client:
                 response = client.get(f"{base}/works", params=params)
             if response.status_code == 401:
                 raise ValueError(
@@ -203,7 +202,7 @@ def fetch_openalex_work_raw_by_doi(doi: str) -> dict[str, Any] | None:
 
     work_ref = quote(f"https://doi.org/{normalized}", safe="")
     timeout = get_http_timeout_sec()
-    with httpx.Client(timeout=timeout, headers={"Accept": "application/json"}) as client:
+    with safe_client(timeout=timeout, headers={"Accept": "application/json"}) as client:
         response = client.get(f"{base}/works/{work_ref}", params=params or None)
         if response.status_code == 404:
             return None

@@ -14,11 +14,15 @@ from maya_papers_mcp.arxiv_client import (
     fetch_arxiv_by_id,
 )
 from maya_papers_mcp.fulltext import fetch_fulltext
+from maya_papers_mcp.safe_http import describe_error
 from maya_papers_mcp.search_sources import search_enabled_sources
 from maya_papers_mcp.unpaywall_client import lookup_doi
 
 logging.basicConfig(level=logging.INFO, stream=__import__("sys").stderr)
 logger = logging.getLogger("maya_papers_mcp")
+# httpx logs full request URLs at INFO, and OpenAlex keys travel in the query string.
+for _name in ("httpx", "httpcore"):
+    logging.getLogger(_name).setLevel(logging.WARNING)
 
 mcp = FastMCP("maya-papers")
 
@@ -85,16 +89,16 @@ def search_papers(
             arxiv_search_query=prebuilt,
         )
         logger.info(
-            "search_papers query=%r arxiv_sq=%r sources=%s returned %d",
-            query,
-            prebuilt or "(from query)",
+            "search_papers query_chars=%d sources=%s returned %d",
+            len(q),
             sources_used,
             len(results),
         )
         return {"results": results, "sources_used": sources_used}
     except Exception as exc:
-        logger.exception("search_papers failed")
-        raise ValueError(str(exc)) from exc
+        message = describe_error(exc)
+        logger.warning("search_papers failed: %s", message)
+        raise ValueError(message) from None
 
 
 @mcp.tool()
@@ -106,10 +110,11 @@ def get_paper_by_doi(doi: str) -> dict[str, Any]:
     try:
         return _paper_by_doi(doi.strip())
     except LookupError as exc:
-        raise ValueError(str(exc)) from exc
+        raise ValueError(describe_error(exc)) from None
     except Exception as exc:
-        logger.exception("get_paper_by_doi failed")
-        raise ValueError(str(exc)) from exc
+        message = describe_error(exc)
+        logger.warning("get_paper_by_doi failed: %s", message)
+        raise ValueError(message) from None
 
 
 @mcp.tool()
@@ -135,8 +140,9 @@ def get_paper_fulltext(
             title=title,
         )
     except Exception as exc:
-        logger.exception("get_paper_fulltext failed")
-        raise ValueError(str(exc)) from exc
+        message = describe_error(exc)
+        logger.warning("get_paper_fulltext failed: %s", message)
+        raise ValueError(message) from None
 
 
 def main() -> None:

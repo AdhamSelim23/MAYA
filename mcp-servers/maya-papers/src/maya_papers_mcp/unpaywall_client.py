@@ -6,10 +6,9 @@ from __future__ import annotations
 
 from typing import Any
 
-import httpx
-
 from maya_papers_mcp.config import get_http_timeout_sec, get_unpaywall_email, get_user_agent
 from maya_papers_mcp.normalize import maya_paper_record, normalize_doi, parse_arxiv_id_from_url
+from maya_papers_mcp.safe_http import safe_client
 
 UNPAYWALL_API = "https://api.unpaywall.org/v2"
 
@@ -43,7 +42,7 @@ def lookup_doi(doi: str) -> dict[str, Any]:
     email = get_unpaywall_email()
     url = f"{UNPAYWALL_API}/{normalized}"
     headers = {"User-Agent": get_user_agent()}
-    with httpx.Client(timeout=get_http_timeout_sec(), headers=headers) as client:
+    with safe_client(timeout=get_http_timeout_sec(), headers=headers) as client:
         response = client.get(url, params={"email": email})
         if response.status_code == 404:
             raise LookupError(f"DOI not found in Unpaywall: {normalized}")

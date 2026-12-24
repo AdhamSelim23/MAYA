@@ -18,6 +18,7 @@ from maya_papers_mcp.config import (
 )
 from maya_papers_mcp.normalize import maya_paper_record, normalize_doi
 from maya_papers_mcp.rate_limit import bump_semantic_scholar_cooldown, semantic_scholar_rate_slot
+from maya_papers_mcp.safe_http import safe_client
 from maya_papers_mcp.settings import provider_config
 
 _SEARCH_FIELDS = "paperId,title,abstract,year,authors,externalIds,url,openAccessPdf"
@@ -65,7 +66,7 @@ def _fetch_graph_json(url: str, params: dict[str, str], headers: dict[str, str])
     for attempt in range(max_attempts):
         with semantic_scholar_rate_slot():
             try:
-                with httpx.Client(timeout=timeout, headers=headers) as client:
+                with safe_client(timeout=timeout, headers=headers) as client:
                     response = client.get(url, params=params)
             except httpx.HTTPError as exc:
                 last_exc = exc
