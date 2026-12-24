@@ -150,12 +150,15 @@ def _prepare_client_credentials(
     preserve_llm_from: dict[str, Any] | None = None,
     preserve_mcp_from: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
-    from maya.conductor.llm_settings import prepare_llm_settings_for_save
+    from maya.conductor.llm_settings import load_llm_settings, prepare_llm_settings_for_save
     from maya.conductor.mcp_settings import prepare_mcp_settings_for_save
 
     llm = None
     mcp = None
     if client_llm:
+        if preserve_llm_from is None and not config.client_credentials_only():
+            # Compare with the saved endpoint, so its key can't go to another one.
+            preserve_llm_from = load_llm_settings(create_default=False)
         llm = prepare_llm_settings_for_save(
             client_llm,
             preserve_secrets_from=preserve_llm_from,

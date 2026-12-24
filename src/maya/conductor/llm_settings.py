@@ -119,6 +119,8 @@ def _preserve_api_key(incoming: dict[str, Any], existing: dict[str, Any]) -> dic
         and str(existing.get("api_key") or "").strip()
     ):
         incoming["api_key"] = existing["api_key"]
+    # Never leave it unset: ``normalize_llm_settings`` would fill in the environment's key.
+    incoming["api_key"] = incoming.get("api_key") or ""
     incoming.pop("api_key_set", None)
     return incoming
 

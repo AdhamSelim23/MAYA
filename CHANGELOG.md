@@ -17,7 +17,7 @@ Security hardening, and easier use on your own computer.
 
 - A crafted resume request could make the server read local files or call internal addresses. Clients can no longer set upload fields, and all outbound paper requests use one client that refuses non-public addresses, including after redirects and DNS changes.
 - Visitor keys were written to the process environment during connection tests and could end up in another visitor's session. Public mode no longer uses the environment for keys, and never falls back to a server key.
-- A saved key could be sent to a different server by changing only the base URL or a database's API URL.
+- A saved key could be sent to a different server by changing only the base URL or a database's API URL, in the settings or when starting or resuming a run.
 - Sessions could be replaced by choosing their id, and uploads were readable without the owner token after a restart.
 - Rate limits trusted an address written by the client.
 - Upload size was checked only after reading the whole file.
