@@ -42,14 +42,14 @@ from maya.memory.schemas.types import MemoryContext, StoreMemoryResult
 from maya.memory.store import store_memory
 from maya.safe_errors import PublicError, report
 from maya.teams.research.cli_io import extract_interrupt_value
-from maya.teams.research.graph.build import build_team1_bundle, build_team1_graph
+from maya.teams.research.graph.build import build_team1_bundle
 from maya.teams.research.progress_hooks import (
     set_grader_batch_callback,
     set_scorer_batch_callback,
 )
 from maya.teams.research.schemas.types import ResearchReport
 from maya.teams.results.agents.results_manager import build_skipped_results_report
-from maya.teams.results.graph.build import build_team2_bundle, build_team2_graph
+from maya.teams.results.graph.build import build_team2_bundle
 from maya.teams.results.schemas.types import ResultsReport
 from maya.teams.results.validation import should_skip_team2_setup
 
@@ -60,14 +60,9 @@ ProgressCallback = Callable[[RunProgress], None]
 class _RunHandles:
     """Compiled team graphs and configs for one conductor thread."""
 
-    checkpointer: MemorySaver
     team1_graph: Any
-    team1_setup: Any
-    team1_execute: Any
     team1_config: dict[str, Any]
     team2_graph: Any
-    team2_setup: Any
-    team2_execute: Any
     team2_config: dict[str, Any]
 
 
@@ -78,9 +73,7 @@ _RUNS: dict[str, _RunHandles] = {}
 class OrchestratorDeps:
     """Injectable factories for tests."""
 
-    build_team1: Callable[..., Any] = build_team1_graph
     build_team1_bundle: Callable[..., tuple[Any, Any, Any]] = build_team1_bundle
-    build_team2: Callable[..., Any] = build_team2_graph
     build_team2_bundle: Callable[..., tuple[Any, Any, Any]] = build_team2_bundle
     checkpointer_factory: Callable[[], MemorySaver] = MemorySaver
     retrieve_memory: Callable[[str], MemoryContext] = retrieve_memory
@@ -618,23 +611,18 @@ def _make_handles(
     deps: OrchestratorDeps,
 ) -> _RunHandles:
     cp = deps.checkpointer_factory()
-    team1_full, team1_setup, team1_execute = deps.build_team1_bundle(checkpointer=cp)
+    team1_full, _, _ = deps.build_team1_bundle(checkpointer=cp)
     team1_config = _graph_config(
         (state or {}).get("team1_checkpoint_id") or team_checkpoint_id(thread_id, "team1")
     )
-    team2_full, team2_setup, team2_execute = deps.build_team2_bundle(checkpointer=cp)
+    team2_full, _, _ = deps.build_team2_bundle(checkpointer=cp)
     team2_config = _graph_config(
         (state or {}).get("team2_checkpoint_id") or team_checkpoint_id(thread_id, "team2")
     )
     return _RunHandles(
-        checkpointer=cp,
         team1_graph=team1_full,
-        team1_setup=team1_setup,
-        team1_execute=team1_execute,
         team1_config=team1_config,
         team2_graph=team2_full,
-        team2_setup=team2_setup,
-        team2_execute=team2_execute,
         team2_config=team2_config,
     )
 

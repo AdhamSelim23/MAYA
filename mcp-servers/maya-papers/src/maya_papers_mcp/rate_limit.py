@@ -38,14 +38,6 @@ class ArxivRateLimiter:
         self._lock = threading.Lock()
         self._next_allowed = 0.0  # wall clock
 
-    def wait_turn(self) -> None:
-        with self._lock:
-            now = time.time()
-            if now < self._next_allowed:
-                time.sleep(self._next_allowed - now)
-                now = time.time()
-            self._next_allowed = now + self._min_interval
-
     @contextmanager
     def hold_slot(self) -> Iterator[None]:
         """Reserve interval and keep the lock until the HTTP call finishes."""

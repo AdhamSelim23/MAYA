@@ -26,7 +26,6 @@ CONFIG_KEY = "maya_cred_id"
 
 @dataclass
 class RunCredentialBundle:
-    cred_id: str
     llm_settings: dict[str, Any] | None
     mcp_settings: dict[str, Any] | None
     research_settings: dict[str, Any] | None = None
@@ -41,7 +40,6 @@ def register_run_credentials(
 
     cred_id = secrets.token_urlsafe(16)
     bundle = RunCredentialBundle(
-        cred_id=cred_id,
         llm_settings=dict(llm_settings) if llm_settings else None,
         mcp_settings=dict(mcp_settings) if mcp_settings else None,
         research_settings=dict(research_settings) if research_settings else None,

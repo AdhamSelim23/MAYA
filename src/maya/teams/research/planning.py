@@ -7,8 +7,6 @@ Each Searcher uses **anchor tags** (persistent scope on every task) plus **angle
 
 from __future__ import annotations
 
-import math
-
 from maya.config import (
     get_broad_tag_search_max_terms,
     get_broad_tag_search_task_count,
@@ -105,14 +103,6 @@ def _split_tags_into_groups(tags: list[Tag], num_groups: int) -> list[list[Tag]]
         groups.append(tags[index : index + size])
         index += size
     return groups
-
-
-def _initial_angle_group_count(angle_tag_count: int) -> int:
-    """About two angle tags per group when using variant × groups layout."""
-
-    if angle_tag_count < 1:
-        return 1
-    return max(1, math.ceil(angle_tag_count / 2))
 
 
 def _truncate_words(text: str, max_words: int) -> str:
@@ -632,21 +622,3 @@ def extend_with_broad_tag_search_tasks(
     if not broad:
         return tasks
     return [*tasks, *broad]
-
-
-def plan_search_tasks_with_count(
-    selected_variants: list[PromptVariant],
-    tags: list[Tag],
-    user_prompt: str,
-    *,
-    max_results_per_task: int | None = None,
-    max_search_tasks: int | None = None,
-) -> tuple[list[SearchTask], int]:
-    tasks = plan_search_tasks(
-        selected_variants,
-        tags,
-        user_prompt,
-        max_results_per_task=max_results_per_task,
-        max_search_tasks=max_search_tasks,
-    )
-    return tasks, len(tasks)

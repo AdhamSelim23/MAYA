@@ -142,7 +142,6 @@ class PaperCandidate(TypedDict):
 
 GraderDecision = Literal["keep", "reject"]
 GraderTier = Literal["core", "peripheral", "reject"]
-RqType = Literal["mapping", "causal", "methodological", "descriptive"]
 
 
 class RqFacet(TypedDict):
@@ -263,7 +262,6 @@ class Team1State(TypedDict, total=False):
 
     phase: Team1Phase
     user_prompt: str
-    messages: list[Any]  # langchain BaseMessage in graph phase; Any keeps Phase 2 light
     prompt_variants: list[PromptVariant]
     selected_variant_ids: list[str]
     selected_variants: list[PromptVariant]

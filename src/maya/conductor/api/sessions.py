@@ -524,12 +524,6 @@ def add_user_upload(
     return {"candidate_id": cid, "scored_paper": scored}
 
 
-def list_user_uploads(session_id: str) -> list[ScoredPaper]:
-    session = _get_session(session_id)
-    with session._lock:
-        return [u.scored_paper for u in session.user_uploads.values()]
-
-
 def resume_conductor(
     session_id: str,
     payload: dict[str, Any],

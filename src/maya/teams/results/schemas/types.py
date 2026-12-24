@@ -7,7 +7,7 @@ Team 1 types are imported for handoff; Team 2-only shapes are defined here.
 
 from __future__ import annotations
 
-from typing import Any, Literal, NotRequired
+from typing import Literal, NotRequired
 
 from typing_extensions import TypedDict
 
@@ -55,7 +55,6 @@ class HighlightSpan(TypedDict):
     quote: str
     what_it_is: str
     why_relevant: str
-    confidence: NotRequired[float]
 
 
 class HighlightInputItem(TypedDict):
@@ -109,7 +108,6 @@ class AnalysisTask(TypedDict):
     task_id: str
     candidate_ids: list[str]
     paper_count: int
-    focus_note: NotRequired[str]
 
 
 class FailedAnalysisTask(TypedDict):
@@ -249,10 +247,8 @@ class Team2State(TypedDict, total=False):
     team_report: ResultsReport
     max_papers_to_analyze: int
     max_papers_per_task: int
-    debug_include_fulltext: bool
     user_upload_fulltext: dict[str, FullPaperDocument]
     user_upload_pdf_paths: dict[str, str]
-    messages: list[Any]
 
 
 def derive_selected_papers(

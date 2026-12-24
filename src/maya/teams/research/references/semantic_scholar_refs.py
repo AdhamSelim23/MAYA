@@ -73,13 +73,6 @@ def semantic_scholar_paper_id_candidates(candidate: PaperCandidate) -> list[str]
     return ids
 
 
-def semantic_scholar_paper_id(candidate: PaperCandidate) -> str | None:
-    """Primary Semantic Scholar paper id for ``candidate``."""
-
-    ids = semantic_scholar_paper_id_candidates(candidate)
-    return ids[0] if ids else None
-
-
 def fetch_references(
     candidate: PaperCandidate,
     *,

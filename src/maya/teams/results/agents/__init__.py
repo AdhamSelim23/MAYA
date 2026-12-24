@@ -1,6 +1,5 @@
 """Team 2 agent nodes."""
 
-from maya.teams.results.agents.apply_g3 import run_apply_g3_selection
 from maya.teams.results.agents.draft_generator import (
     build_results_report,
     run_draft_generator,
@@ -17,7 +16,6 @@ __all__ = [
     "analyze_paper",
     "build_results_report",
     "build_skipped_results_report",
-    "run_apply_g3_selection",
     "run_draft_generator",
     "run_merge_analyses",
     "run_researcher",

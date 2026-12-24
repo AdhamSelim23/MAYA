@@ -18,7 +18,6 @@ from maya.teams.results.schemas.types import (
     FailedAnalysisTask,
     G3ResumePayload,
     PaperAnalysis,
-    PaperAnalysisStatus,
     ResultsReport,
     ResultsReportStatus,
     Team2Phase,
@@ -32,7 +31,6 @@ _VALID_RESEARCH_STATUSES: frozenset[ResearchReportStatus] = frozenset(
 _VALID_RESULTS_STATUSES: frozenset[ResultsReportStatus] = frozenset(
     {"ok", "partial", "no_papers", "skipped"}
 )
-_VALID_ANALYSIS_STATUSES: frozenset[PaperAnalysisStatus] = frozenset({"ok", "partial", "failed"})
 
 
 def should_skip_team2_setup(report: ResearchReport) -> bool:

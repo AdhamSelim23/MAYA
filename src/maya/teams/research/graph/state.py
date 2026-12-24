@@ -5,7 +5,7 @@ LangGraph state for Team 1 with reducers for parallel search fan-in.
 from __future__ import annotations
 
 import operator
-from typing import Annotated, Any
+from typing import Annotated
 
 from typing_extensions import TypedDict
 
@@ -41,7 +41,6 @@ class Team1GraphState(TypedDict, total=False):
 
     phase: Team1Phase
     user_prompt: str
-    messages: list[Any]
 
     prompt_variants: list[PromptVariant]
     selected_variant_ids: list[str]

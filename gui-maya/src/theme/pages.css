@@ -30,19 +30,6 @@
   display: block;
 }
 
-.maya-running-msg {
-  text-align: center;
-  padding: 48px 24px;
-  color: var(--maya-text-muted);
-}
-
-.maya-running-msg strong {
-  color: var(--maya-text);
-  display: block;
-  margin-bottom: 8px;
-  font-size: 1.1rem;
-}
-
 .maya-spinner {
   width: 32px;
   height: 32px;

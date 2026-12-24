@@ -92,7 +92,6 @@ def plan_analysis_tasks(
             "task_id": f"at_g{group_index}",
             "candidate_ids": candidate_ids,
             "paper_count": len(group),
-            "focus_note": f"Batch {group_index}: {len(group)} paper(s)",
         }
         tasks.append(task)
 

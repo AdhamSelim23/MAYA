@@ -399,7 +399,6 @@ def _run_researcher_passes(
     }
     merged_tool = {
         "highlights": merged_highlights,
-        "rejected_count": 0,
         "error_message": None,
     }
     return merged_data, merged_tool, usage_events

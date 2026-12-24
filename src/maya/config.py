@@ -79,7 +79,6 @@ LLM context (stay below gateway hard limit, e.g. 64000 tokens):
   MAYA_LLM_MAX_INPUT_TOKENS   — soft input cap (default: same as hard cap)
   MAYA_CHARS_PER_TOKEN        — chars/token estimate for budgeting (default: 2.85)
   MAYA_RESEARCHER_FULLTEXT_UNLIMITED — skip MCP/per-section fetch caps (default: 1); long PDFs use multiple Researcher LLM passes
-  MAYA_MAX_FULLTEXT_LLM_CHARS   — cap when unlimited is off (default: 48000)
   MAYA_MAX_SECTION_CHARS      — per-section cap when unlimited is off (default: 12000)
   MAYA_FULLTEXT_BODY_MAX_CHARS — MCP PDF body cap when unlimited is off (default: 120000)
   MAYA_GRADER_WORKERS           — parallel Grader agents (default: 6; independent of search tasks)

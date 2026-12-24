@@ -34,19 +34,6 @@ def classify_fetch_error(error: str | None) -> FulltextAccess:
     return "pdf_download_failed"
 
 
-def access_label(access: str | None) -> str | None:
-    """Short GUI label for ``fulltext_access``; None when full PDF was used."""
-
-    labels = {
-        "user_upload": "User PDF",
-        "abstract_only": "Abstract only",
-        "pdf_download_failed": "PDF unavailable",
-        "text_extraction_failed": "Text not extracted",
-        "upload_missing": "Upload missing",
-    }
-    return labels.get(access or "")
-
-
 def access_from_analysis(analysis: dict) -> str:
     return str(analysis.get("fulltext_access") or "full_pdf")
 

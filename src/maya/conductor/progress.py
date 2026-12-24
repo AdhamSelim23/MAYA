@@ -421,11 +421,3 @@ def iter_stream_node_updates(chunk: Any) -> list[tuple[str, dict[str, Any]]]:
 
     _walk(chunk)
     return out
-
-
-def team_for_graph_node(node: str) -> str:
-    if node in _TEAM1_LABELS or node in ("setup", "execute"):
-        return "team1"
-    if node in _TEAM2_LABELS:
-        return "team2"
-    return "conductor"
