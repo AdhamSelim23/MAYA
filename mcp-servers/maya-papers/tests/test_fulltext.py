@@ -385,3 +385,17 @@ def test_fetch_fulltext_tries_next_database_when_first_download_fails(
         "https://example.org/good.pdf",
     ]
     assert result["paper"]["source"] == "openalex"
+
+
+def test_abstract_fallback_is_marked_in_source(monkeypatch: pytest.MonkeyPatch) -> None:
+    """MAYA recognises abstract-only papers by this suffix (see its tools_schema.md)."""
+
+    module = "maya_papers_mcp.fulltext."
+    monkeypatch.setattr(module + "collect_pdf_url_candidates", lambda **_: [])
+    monkeypatch.setattr(module + "fetch_openalex_tei_fulltext_by_doi", lambda _doi: None)
+    monkeypatch.setattr(module + "fetch_europepmc_fulltext_by_doi", lambda _doi: None)
+    monkeypatch.setattr(
+        module + "_collect_provider_abstract_text", lambda _doi: ("An abstract.", "openalex")
+    )
+    result = fetch_fulltext(candidate_id="c", doi="10.1000/x", title="T")
+    assert result["paper"]["source"].endswith("_abstract")

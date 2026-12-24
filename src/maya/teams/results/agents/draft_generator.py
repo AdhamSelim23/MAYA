@@ -30,7 +30,7 @@ from maya.teams.results.validation import compute_results_report_status
 DRAFT_SYSTEM = SystemMessage(
     content=(
         "You are the Draft Generator for academic literature results. "
-        "Synthesize findings across analyzed papers and rank them using full-text evidence. "
+        "Synthesize findings across analyzed papers and rank them using the evidence provided. "
         "Respond with JSON only:\n"
         "{\n"
         '  "draft_markdown": "## Results\\n\\n...(markdown synthesis)",\n'
@@ -46,7 +46,9 @@ DRAFT_SYSTEM = SystemMessage(
         "}\n"
         "Rules:\n"
         "- ranked_papers ordered best-first; results_rank_score 0.0-1.0.\n"
-        "- rank_reason must cite highlight evidence, not abstract-only claims.\n"
+        "- rank_reason must cite highlight evidence.\n"
+        "- fulltext_access abstract_only means only the abstract was read: say so in rank_reason "
+        "and draft_markdown, and never describe that paper as read in full.\n"
         "- Include every analyzed candidate_id with status ok or partial.\n"
         "- draft_markdown: themes, methods, gaps, limitations."
     )
@@ -73,6 +75,7 @@ def _draft_payload(
                 "executive_summary": analysis.get("executive_summary"),
                 "highlights": analysis.get("highlights") or [],
                 "analysis_status": analysis.get("analysis_status"),
+                "fulltext_access": access_from_analysis(analysis),
             }
         )
 

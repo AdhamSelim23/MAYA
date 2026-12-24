@@ -18,7 +18,7 @@ Team 1 search tools: `teams/research/mcp/tools_schema.md`.
 
 ## `get_paper_fulltext`
 
-**Purpose:** Load full paper text for Team 2 Researcher (not abstract-only).
+**Purpose:** Load full paper text for Team 2 Researcher.
 
 **Request (arguments):**
 
@@ -75,6 +75,8 @@ Team 1 search tools: `teams/research/mcp/tools_schema.md`.
 ```
 
 Mapped to a single section `sec_0` / `Body` by `mapper.py`.
+
+**Abstract only:** when no full text is found, the server may return the abstract. `source` then ends in `_abstract` (e.g. `openalex_abstract`), and MAYA analyses and labels the paper as "Abstract only".
 
 **Field aliases:** `sections` | `parts` | `chunks`; `plain_text` | `full_text` | `body` | `text` | `content`.
 

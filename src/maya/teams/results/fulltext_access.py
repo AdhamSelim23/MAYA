@@ -34,6 +34,12 @@ def classify_fetch_error(error: str | None) -> FulltextAccess:
     return "pdf_download_failed"
 
 
+def is_abstract_source(source: str | None) -> bool:
+    """True when the papers server found no full text and returned the abstract instead."""
+
+    return (source or "").strip().lower().endswith("_abstract")
+
+
 def access_from_analysis(analysis: dict) -> str:
     return str(analysis.get("fulltext_access") or "full_pdf")
 

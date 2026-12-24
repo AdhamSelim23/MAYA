@@ -17,7 +17,11 @@ from maya.teams.results.agents._llm_json import (
     make_chat_model,
     usage_patch,
 )
-from maya.teams.results.fulltext_access import FulltextAccess, classify_fetch_error
+from maya.teams.results.fulltext_access import (
+    FulltextAccess,
+    classify_fetch_error,
+    is_abstract_source,
+)
 from maya.teams.results.highlight_targets import highlight_targets_for_document
 from maya.teams.results.mcp.fetch import ToolCaller, fetch_paper_fulltext_sync
 from maya.teams.results.mcp.highlight_tool import highlight_sections
@@ -129,6 +133,23 @@ def format_document_for_llm(document: FullPaperDocument) -> str:
         header = f"### [{section['section_id']}] {section['title']}\n"
         parts.append(header + (section.get("text") or ""))
     return "\n\n".join(parts)
+
+
+def _as_abstract_document(document: FullPaperDocument) -> FullPaperDocument:
+    """Put an abstract from the papers server in the one section the abstract prompt uses."""
+
+    texts = dict.fromkeys(section["text"].strip() for section in document["sections"])
+    return {
+        **document,
+        "sections": [
+            {
+                "section_id": "sec_abstract",
+                "title": "Abstract",
+                "text": "\n\n".join(text for text in texts if text),
+                "order": 0,
+            }
+        ],
+    }
 
 
 def _abstract_document(scored_paper: ScoredPaper) -> FullPaperDocument | None:
@@ -575,6 +596,7 @@ def analyze_paper(
     Fetch full text and produce one ``PaperAnalysis``.
 
     When PDF fetch fails, falls back to abstract-only analysis when an abstract exists.
+    An abstract returned by the papers server in place of full text is treated the same way.
 
     Returns:
         (analysis, optional task-level failure, optional cached document)
@@ -662,11 +684,15 @@ def analyze_paper(
         return analysis, failed, None, []
 
     document = fetch["document"]
+    abstract_only = is_abstract_source(document.get("source"))
+    if abstract_only:
+        document = _as_abstract_document(document)
     analysis, usage_events = _analyze_with_document(
         scored_paper,
         document,
         research_report,
-        fulltext_access="full_pdf",
+        fulltext_access="abstract_only" if abstract_only else "full_pdf",
+        abstract_only=abstract_only,
         model=model,
     )
     return analysis, None, document, usage_events
