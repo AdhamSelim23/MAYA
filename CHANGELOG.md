@@ -2,6 +2,42 @@
 
 All notable changes to this MAYA publish bundle are documented here.
 
+## [Unreleased]
+
+Security hardening for public hosting.
+
+### Action needed when upgrading
+
+- **Public mode does not start** without `MAYA_SITE_ACCESS_CODE` and a random `MAYA_SITE_AUTH_SECRET` of 32+ characters (or `MAYA_ALLOW_INSECURE_OPEN_ACCESS=1` for an open demo). Everyone has to log in again.
+- **Local use:** the start scripts listen on `127.0.0.1` (override with `HOST`), and a network address requires an access code. `.env.example` now defaults to local mode; change `MAYA_MEMORY_ENABLED` to `1` in an older `.env`.
+- Behind a proxy, set `MAYA_TRUSTED_PROXY_HOPS` (already `3` in `render.yaml`), otherwise all visitors share one rate limit.
+- Custom LLM base URLs in public mode must be listed in `MAYA_LLM_BASE_URL_ALLOWLIST`.
+
+### Fixed
+
+- A crafted resume request could make the server read local files or call internal addresses. Clients can no longer set upload fields, and all outbound paper requests use one client that refuses non-public addresses, including after redirects and DNS changes.
+- Visitor keys were written to the process environment during connection tests and could end up in another visitor's session. Public mode no longer uses the environment for keys, and never falls back to a server key.
+- A saved key could be sent to a different server by changing only the base URL or a database's API URL.
+- Sessions could be replaced by choosing their id, and uploads were readable without the owner token after a restart.
+- Rate limits trusted an address written by the client.
+- Upload size was checked only after reading the whole file.
+- Error messages and logs could contain keys, request URLs, server paths or parts of upstream responses.
+- PDF downloads failed for papers with non-Latin titles, and in public mode for papers with a DOI.
+- Fresh installs picked up `mcp` 2.x, which the papers server does not support. Dependencies now have upper bounds.
+
+### Added
+
+- Expiry of idle sessions, limits on concurrent runs and open sessions, and deletion of uploads when a run ends, expires or is cancelled. Cancelling in the UI now stops the run on the server.
+- Limits on PDF pages, extracted text and uploads per run; a limit on wrong access codes across all addresses; allowed host names (`MAYA_ALLOWED_HOSTS`).
+- `SECURITY.md`, `.dockerignore`, a non-root container, and gitleaks, pip-audit and npm audit in CI.
+
+### Changed
+
+- Downloads send the owner token in a header; it is no longer accepted in URLs.
+- Public mode searches OpenAlex only, enforced on the server, and hides API docs, the MCP probe and the memory lookup.
+- An uploaded PDF can not be downloaded again once its run has finished.
+- vite 5 → 6 (build tool only), which clears the remaining npm audit findings.
+
 ## [0.2.0] — 2026-09-06
 
 First **public Alpha** cut of the online-ready bundle (GitHub + Docker/Render).
@@ -32,8 +68,7 @@ First **public Alpha** cut of the online-ready bundle (GitHub + Docker/Render).
 ### Hygiene (release scan)
 
 - Secret scan script: `scripts/secret-scan.ps1` (no committed API keys / private keys / local `.env`)
-- `pip-audit -r requirements.txt`: no known vulnerabilities (as of release cut)
-- `npm audit --omit=dev`: 0 vulnerabilities (as of release cut)
+- `pip-audit -r requirements.txt` and `npm audit --omit=dev` reported nothing at the time; build tools were not covered
 
 ## [0.1.0] — prior
 
