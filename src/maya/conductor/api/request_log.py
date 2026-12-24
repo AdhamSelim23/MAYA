@@ -13,14 +13,20 @@ import time
 from collections.abc import Callable
 
 from starlette.requests import Request
+from starlette.responses import JSONResponse
 
 from maya.conductor.api.rate_limit import client_ip
+from maya.safe_errors import report
 
 logger = logging.getLogger("maya.access")
 
 
 def configure_maya_logging() -> None:
     """Ensure maya loggers emit to stderr (picked up by container platforms)."""
+
+    # httpx logs full request URLs at INFO, including API keys in query strings.
+    for name in ("httpx", "httpx2", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
 
     root = logging.getLogger("maya")
     if root.handlers:
@@ -44,9 +50,11 @@ async def request_log_middleware(request: Request, call_next: Callable):
         response = await call_next(request)
         status = response.status_code
         return response
-    except Exception:
+    except Exception as exc:
+        # Handled here so the server never prints a raw traceback, which could
+        # contain a visitor's key.
         errored = True
-        raise
+        return JSONResponse({"detail": report("unhandled error", exc)}, status_code=500)
     finally:
         logger.info(
             json.dumps(

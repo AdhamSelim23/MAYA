@@ -59,4 +59,4 @@ def test_llm_settings_get_blank_in_public_mode(client: TestClient) -> None:
     body = response.json()
     assert body["api_key"] == ""
     assert body["api_key_set"] is False
-    assert body["settings_path"] == ""
+    assert "settings_path" not in body

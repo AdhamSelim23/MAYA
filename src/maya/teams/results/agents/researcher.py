@@ -10,6 +10,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from maya.config import alpha_sequential_fulltext, researcher_fulltext_unlimited
 from maya.llm_budget import json_dumps_compact
+from maya.safe_errors import report
 from maya.teams.research.schemas.types import ResearchReport, ScoredPaper
 from maya.teams.results.agents._llm_json import (
     invoke_json_with_retry,
@@ -308,7 +309,7 @@ def _run_researcher_passes(
                 "executive_summary": "",
                 "sections_read": [],
                 "highlights": [],
-                "error": str(exc),
+                "error": report("paper analysis failed", exc),
             }
             usage = []
         usage_events.extend(usage)
@@ -537,7 +538,7 @@ def _analyze_with_document(
             "sections_read": [],
             "analysis_status": "failed",
             "fulltext_access": fulltext_access,
-            "error": str(exc),
+            "error": report("paper analysis failed", exc),
         }
         if fetch_error:
             analysis["fetch_error"] = fetch_error

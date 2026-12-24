@@ -16,6 +16,7 @@ from maya.config import (
     get_grader_mode,
 )
 from maya.llm_budget import is_context_length_error, json_dumps_compact
+from maya.safe_errors import report
 from maya.teams.research.agents._llm_json import (
     invoke_json_with_retry,
     make_chat_model,
@@ -223,7 +224,9 @@ def _grade_batch_with_split(
         )
         return kept, rejected, usage_events
     except ValueError as exc:
-        kept, rejected = _grader_fallback_on_parse_error(to_grade, str(exc))
+        kept, rejected = _grader_fallback_on_parse_error(
+            to_grade, report("grader reply unusable", exc)
+        )
         return kept, rejected, []
     except Exception as exc:
         if is_context_length_error(exc) and len(to_grade) > 1:
@@ -252,7 +255,9 @@ def _grade_batch_with_split(
             )
             return k1 + k2, r1 + r2, u1 + u2
         if is_context_length_error(exc):
-            kept, rejected = _grader_fallback_on_parse_error(to_grade, str(exc))
+            kept, rejected = _grader_fallback_on_parse_error(
+                to_grade, report("grader reply unusable", exc)
+            )
             return kept, rejected, []
         raise
 

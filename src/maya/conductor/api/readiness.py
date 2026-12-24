@@ -31,7 +31,7 @@ def _mcp_command_issues() -> list[str]:
             ]
         return []
     if shutil.which(executable) is None and not os.path.isfile(executable):
-        return [f"MCP executable not found: {executable!r}"]
+        return ["MCP executable not found — check MAYA_MCP_COMMAND"]
     return []
 
 
@@ -53,9 +53,7 @@ def get_readiness() -> dict:
 
     llm_summary = _llm_settings_summary()
     llm_base_url = str(llm_summary.get("base_url") or base_url or "").strip()
-    llm_key_set = bool(llm_summary.get("api_key_set")) or bool(
-        (os.environ.get("OPENAI_API_KEY") or "").strip()
-    )
+    llm_key_set = bool(llm_summary.get("api_key_set")) or config.get_openai_api_key() is not None
     if not client_only:
         if not llm_base_url and not llm_key_set:
             issues.append("OpenAI API key is not set — add yours in Settings → Language model")
@@ -87,7 +85,7 @@ def get_readiness() -> dict:
 
     mcp_cmd = config.get_mcp_command() or ""
     if "maya_papers_mcp" in mcp_cmd or "maya-papers" in mcp_cmd:
-        checks_note = "maya-papers (arXiv search + Unpaywall full text)"
+        checks_note = "maya-papers (literature search + Unpaywall full text)"
     else:
         checks_note = "custom MCP server"
         warnings.append("MAYA_MCP_COMMAND is not maya-papers; ensure tools match tools_schema.md")
@@ -109,13 +107,14 @@ def get_readiness() -> dict:
         "team2_enabled": config.is_team2_enabled(),
         "site_auth_required": site_auth_required(),
         "max_papers_selection": config.get_g3_max_paper_selection(),
+        "llm_base_url_allowlist": config.get_llm_base_url_allowlist() if client_only else [],
         "alpha_sequential_fulltext": config.alpha_sequential_fulltext(),
         "issues": issues,
         "warnings": warnings,
         "checks": {
             "llm_model": model,
             "llm_base_url": base_url or "(default OpenAI)",
-            "mcp_command": config.get_mcp_command(),
+            "mcp_command_set": bool(mcp_cmd),
             "mcp_stack": checks_note,
             "unpaywall_email_set": False if client_only else email_ready,
             "gui_dist_built": gui_dist.is_dir(),

@@ -5,38 +5,13 @@ Test LLM settings with a live chat request before persisting them.
 from __future__ import annotations
 
 import os
-from collections.abc import Iterator
-from contextlib import contextmanager
 from typing import Any
 
 from langchain_core.messages import HumanMessage
 
-from maya.conductor.llm_settings import apply_llm_settings_to_env
-
-_LLM_ENV_KEYS = (
-    "OPENAI_MODEL",
-    "OPENAI_BASE_URL",
-    "OPENAI_API_BASE",
-    "OPENAI_API_KEY",
-)
+from maya.safe_errors import report
 
 _PROBE_MESSAGE = "Reply with the single word OK."
-
-
-@contextmanager
-def temporary_llm_settings_env(settings: dict[str, Any]) -> Iterator[None]:
-    """Apply LLM settings to env for a probe, then restore."""
-
-    backup = {key: os.environ.get(key) for key in _LLM_ENV_KEYS}
-    try:
-        apply_llm_settings_to_env(settings)
-        yield
-    finally:
-        for key, value in backup.items():
-            if value is None:
-                os.environ.pop(key, None)
-            else:
-                os.environ[key] = value
 
 
 def _response_text(content: Any) -> str:
@@ -61,14 +36,14 @@ def _probe_timeout_sec() -> float:
         return 20.0
 
 
-def _make_probe_chat_model():
+def _make_probe_chat_model(settings: dict[str, Any]):
     """Build a chat model with a short timeout and no retries for connection tests."""
 
     from langchain_openai import ChatOpenAI
 
     from maya.config import build_chat_openai_kwargs
 
-    kwargs = build_chat_openai_kwargs()
+    kwargs = build_chat_openai_kwargs(settings)
     # A connection test must fail fast: bound the wait and skip retry backoff so a
     # wrong base URL / key returns an error instead of hanging for minutes.
     kwargs["timeout"] = _probe_timeout_sec()
@@ -80,20 +55,23 @@ def probe_llm_settings(settings: dict[str, Any]) -> dict[str, Any]:
     """
     Send one minimal chat message using the given settings.
 
-    Returns ``{ok, model, message, response_preview}``.
+    The model is built from ``settings`` alone; the environment is neither changed
+    nor consulted, so concurrent probes can not see each other's keys. The reply
+    text is not returned: it comes from whatever server the base URL points at.
+
+    Returns ``{ok, model, message}``.
     """
 
     model = str(settings.get("model") or "").strip()
     try:
-        with temporary_llm_settings_env(settings):
-            llm = _make_probe_chat_model()
-            reply = llm.invoke([HumanMessage(content=_PROBE_MESSAGE)])
+        llm = _make_probe_chat_model(settings)
+        reply = llm.invoke([HumanMessage(content=_PROBE_MESSAGE)])
     except Exception as exc:
         return {
             "ok": False,
             "model": model,
-            "response_preview": "",
-            "message": f"LLM connection test failed: {exc}",
+            "message": "LLM connection test failed: "
+            + report("llm probe failed", exc, fallback="the request could not be completed."),
         }
 
     text = _response_text(getattr(reply, "content", reply))
@@ -101,14 +79,11 @@ def probe_llm_settings(settings: dict[str, Any]) -> dict[str, Any]:
         return {
             "ok": False,
             "model": model,
-            "response_preview": "",
             "message": "LLM connection test failed: model returned an empty response",
         }
 
-    preview = text[:120]
     return {
         "ok": True,
         "model": model,
-        "response_preview": preview,
-        "message": f"LLM connection test passed (response: {preview!r}).",
+        "message": "LLM connection test passed.",
     }

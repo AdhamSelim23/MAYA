@@ -5,34 +5,17 @@ Test MCP database settings with a live search before persisting them.
 from __future__ import annotations
 
 import importlib.util
-import json
-import os
-import tempfile
-from collections.abc import Iterator
-from contextlib import contextmanager
-from pathlib import Path
 from typing import Any
 
+from maya_papers_mcp.safe_http import describe_error
+
+from maya.conductor.credential_context import papers_settings_overlay
 from maya.conductor.mcp_providers import provider_by_id
-from maya.conductor.mcp_settings import (
-    active_source_from_settings,
-    apply_mcp_settings_to_env,
-)
+from maya.conductor.mcp_settings import active_source_from_settings
+from maya.safe_errors import log_exception
 
 _PROBE_QUERY = "machine learning"
 _PROBE_LIMIT = 1
-
-_MCP_ENV_KEYS = (
-    "MAYA_PAPERS_SETTINGS_PATH",
-    "MAYA_PAPERS_SEARCH_SOURCES",
-    "ARXIV_API_URL",
-    "SEMANTIC_SCHOLAR_API_URL",
-    "SEMANTIC_SCHOLAR_API_KEY",
-    "OPENALEX_API_URL",
-    "OPENALEX_MAILTO",
-    "OPENALEX_API_KEY",
-    "UNPAYWALL_EMAIL",
-)
 
 # A connection test must stay snappy. Without this, an arXiv probe can sleep and
 # retry for up to ARXIV_MAX_FETCH_SEC (90s), which previously froze the API while
@@ -61,51 +44,8 @@ def _is_rate_limit_error(exc: BaseException) -> bool:
     return any(token in text for token in _RATE_LIMIT_TOKENS)
 
 
-@contextmanager
-def _fast_probe_env() -> Iterator[None]:
-    """Cap network timeouts/retries so a connection test returns quickly."""
-
-    backup = {key: os.environ.get(key) for key in _PROBE_ENV_OVERRIDES}
-    try:
-        os.environ.update(_PROBE_ENV_OVERRIDES)
-        yield
-    finally:
-        for key, value in backup.items():
-            if value is None:
-                os.environ.pop(key, None)
-            else:
-                os.environ[key] = value
-
-
 def _maya_papers_installed() -> bool:
     return importlib.util.find_spec("maya_papers_mcp") is not None
-
-
-@contextmanager
-def temporary_mcp_settings_env(settings: dict[str, Any]) -> Iterator[Path]:
-    """Write settings to a temp file, apply env vars, then restore."""
-
-    backup = {key: os.environ.get(key) for key in _MCP_ENV_KEYS}
-    temp_path: Path | None = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            suffix=".json",
-            delete=False,
-            encoding="utf-8",
-        ) as handle:
-            json.dump(settings, handle, indent=2, ensure_ascii=False)
-            temp_path = Path(handle.name)
-        apply_mcp_settings_to_env(settings, settings_file=temp_path)
-        yield temp_path
-    finally:
-        if temp_path is not None:
-            temp_path.unlink(missing_ok=True)
-        for key, value in backup.items():
-            if value is None:
-                os.environ.pop(key, None)
-            else:
-                os.environ[key] = value
 
 
 def _run_probe_search(provider_id: str) -> list[dict[str, Any]]:
@@ -146,7 +86,7 @@ def probe_mcp_settings(settings: dict[str, Any]) -> dict[str, Any]:
         }
 
     try:
-        with _fast_probe_env(), temporary_mcp_settings_env(settings):
+        with papers_settings_overlay(settings, _PROBE_ENV_OVERRIDES):
             results = _run_probe_search(provider_id)
     except Exception as exc:
         if _is_rate_limit_error(exc):
@@ -161,11 +101,12 @@ def probe_mcp_settings(settings: dict[str, Any]) -> dict[str, Any]:
                     "or expect slower searches."
                 ),
             }
+        log_exception("database probe failed", exc)
         return {
             "ok": False,
             "provider": provider_id,
             "papers_found": 0,
-            "message": f"{label} connection test failed: {exc}",
+            "message": f"{label} connection test failed: {describe_error(exc)}",
         }
 
     count = len(results)

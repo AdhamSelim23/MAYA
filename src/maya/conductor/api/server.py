@@ -8,22 +8,36 @@ Run::
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.responses import Response as FastAPIResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import UploadFile
 from starlette.responses import Response
 
 from maya import config
 from maya.conductor.api import sessions
+from maya.conductor.api.errors import http_error
+from maya.conductor.api.guards import (
+    AllowedHostMiddleware,
+    BodyLimitMiddleware,
+    public_surface_middleware,
+)
 from maya.conductor.api.mcp_probe import probe_mcp_search
-from maya.conductor.api.rate_limit import rate_limit_middleware
+from maya.conductor.api.rate_limit import (
+    login_retry_after_sec,
+    rate_limit_middleware,
+    record_login_failure,
+)
 from maya.conductor.api.readiness import get_readiness
 from maya.conductor.api.request_log import (
     configure_maya_logging,
@@ -38,6 +52,7 @@ from maya.conductor.api.site_auth import (
     site_auth_required,
     verify_access_code,
 )
+from maya.conductor.api.startup_checks import check_startup_config, scrub_server_secrets
 from maya.conductor.credential_context import temporary_credentials_context
 from maya.conductor.llm_settings import (
     _persist_llm_settings,
@@ -63,24 +78,33 @@ from maya.conductor.research_settings import (
     research_settings_for_api,
     save_research_settings,
 )
+from maya.safe_errors import PublicError
+from maya.teams.results.user_uploads import get_max_upload_pdf_bytes
+
+
+@asynccontextmanager
+async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
+    configure_maya_logging()
+    check_startup_config()
+    if config.client_credentials_only():
+        scrub_server_secrets()
+        _wipe_shared_credential_files()
+    else:
+        apply_llm_settings_to_env(load_llm_settings())
+        apply_mcp_settings_to_env(ensure_semantic_scholar_from_env(load_mcp_settings()))
+    sessions.start_background_cleanup()
+    try:
+        yield
+    finally:
+        sessions.stop_background_cleanup()
+
 
 app = FastAPI(
+    lifespan=_lifespan,
     title="Maya Conductor API",
     description="Hub API: Team 1 research → Team 2 results → memory (G_confirm)",
     version="0.2.0",
 )
-
-
-@app.on_event("startup")
-def _startup_apply_saved_settings() -> None:
-    configure_maya_logging()
-    if config.client_credentials_only():
-        _wipe_shared_credential_files()
-        apply_llm_settings_to_env(load_llm_settings())
-        apply_mcp_settings_to_env(ensure_semantic_scholar_from_env(load_mcp_settings()))
-        return
-    apply_llm_settings_to_env(load_llm_settings())
-    apply_mcp_settings_to_env(ensure_semantic_scholar_from_env(load_mcp_settings()))
 
 
 def _wipe_shared_credential_files() -> None:
@@ -98,6 +122,9 @@ def _wipe_shared_credential_files() -> None:
             pass
 
 
+# Starlette runs the middleware added last first. The body limit is innermost so that
+# its error reaches the route's own error handling.
+app.add_middleware(BodyLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -114,8 +141,21 @@ app.add_middleware(
 )
 
 app.middleware("http")(site_auth_middleware)
+app.middleware("http")(public_surface_middleware)
 app.middleware("http")(rate_limit_middleware)
 app.middleware("http")(request_log_middleware)
+app.add_middleware(AllowedHostMiddleware)
+
+
+@app.exception_handler(RequestValidationError)
+async def _validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+    """FastAPI's default echoes the submitted values, which may include API keys."""
+
+    detail = "; ".join(
+        f"{'.'.join(str(part) for part in error['loc'][1:])}: {error['msg']}".lstrip(": ")
+        for error in exc.errors()[:5]
+    )
+    return JSONResponse({"detail": detail or "Invalid request"}, status_code=422)
 
 
 class SiteLoginRequest(BaseModel):
@@ -202,7 +242,7 @@ def api_put_research_settings(body: ResearchSettingsUpdate) -> dict[str, Any]:
             }
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise http_error(exc) from exc
     return research_settings_for_api(saved)
 
 
@@ -232,7 +272,7 @@ def api_put_llm_settings(
             preserve_secrets_from=existing,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise http_error(exc) from exc
 
     if config.client_credentials_only():
         with temporary_credentials_context(prepared, None):
@@ -308,7 +348,7 @@ async def api_put_mcp_settings(
             require_unpaywall_email=True,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise http_error(exc) from exc
 
     if config.client_credentials_only():
         if skip_connection_test:
@@ -383,7 +423,15 @@ def api_auth_login(body: SiteLoginRequest, request: Request) -> JSONResponse:
                 "detail": "Site auth is disabled",
             }
         )
+    retry_after = login_retry_after_sec()
+    if retry_after:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many failed logins. Please try again later.",
+            headers={"Retry-After": str(retry_after)},
+        )
     if not verify_access_code(body.access_code):
+        record_login_failure()
         raise HTTPException(status_code=401, detail="Invalid access code")
     token = create_session_token()
     response = JSONResponse({"ok": True, "required": True, "authenticated": True})
@@ -418,7 +466,7 @@ def api_mcp_probe(body: McpProbeRequest) -> dict[str, Any]:
     try:
         return probe_mcp_search(body.query, limit=body.limit)
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise http_error(exc) from exc
 
 
 @app.get("/api/conductor/readiness")
@@ -439,83 +487,75 @@ def api_start(body: StartRequest) -> dict[str, Any]:
             client_mcp=body.client_mcp,
             client_research=body.client_research,
         )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise http_error(exc) from exc
 
 
-def _owner_token_from_request(request: Request, body: dict[str, Any] | None = None) -> str | None:
-    header = (request.headers.get("x-maya-owner-token") or "").strip()
-    if header:
-        return header
-    query = (request.query_params.get("owner_token") or "").strip()
-    if query:
-        return query
-    if body and isinstance(body.get("owner_token"), str):
-        return body.get("owner_token") or None
-    return None
+def _owner_token_from_request(request: Request) -> str | None:
+    """Owner token from its header only: URLs end up in logs and browser history."""
 
-
-def _http_from_session_error(exc: Exception) -> HTTPException:
-    if isinstance(exc, PermissionError):
-        return HTTPException(status_code=403, detail=str(exc))
-    if isinstance(exc, ValueError):
-        msg = str(exc)
-        status = 404 if "not found" in msg.lower() else 400
-        return HTTPException(status_code=status, detail=msg)
-    return HTTPException(status_code=500, detail=str(exc))
+    return (request.headers.get("x-maya-owner-token") or "").strip() or None
 
 
 @app.post("/api/conductor/{session_id}/uploads")
-async def api_upload_paper(
-    request: Request,
-    session_id: str,
-    file: UploadFile = File(..., description="PDF file"),
-    title: str = Form(""),
-    doi: str = Form(""),
-    url: str = Form(""),
-) -> dict[str, Any]:
-    """Upload a PDF at G3; paper is analyzed with selected Team 1 papers."""
+async def api_upload_paper(request: Request, session_id: str) -> dict[str, Any]:
+    """
+    Upload a PDF at G3; paper is analyzed with selected Team 1 papers.
 
-    if not file.filename or not file.filename.lower().endswith(".pdf"):
-        if (file.content_type or "").lower() not in ("application/pdf", "application/x-pdf"):
-            raise HTTPException(
-                status_code=400,
-                detail="Only PDF files are supported",
-            )
+    Multipart fields: ``file`` (PDF), ``title``, ``doi``, ``url``. The form is parsed
+    here rather than declared as parameters, so that ownership, gate and quota are
+    checked before any of the body is read.
+    """
 
+    owner = _owner_token_from_request(request)
     try:
-        pdf_bytes = await file.read()
-        return sessions.add_user_upload(
-            session_id,
-            pdf_bytes,
-            title=title.strip(),
-            doi=doi.strip() or None,
-            url=url.strip() or None,
-            owner_token=_owner_token_from_request(request),
-        )
-    except PermissionError as exc:
-        raise _http_from_session_error(exc) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        with sessions.upload_slot(session_id, owner_token=owner):
+            async with request.form(max_files=1, max_fields=8) as form:
+                file = form.get("file")
+                if not isinstance(file, UploadFile):
+                    raise PublicError("A PDF file is required")
+                if not (file.filename or "").lower().endswith(".pdf"):
+                    raise PublicError("Only PDF files are supported")
+                if (file.size or 0) > get_max_upload_pdf_bytes():
+                    raise HTTPException(status_code=413, detail="The PDF is too large")
+                pdf_bytes = await file.read()
+                fields = {
+                    name: value.strip()
+                    for name in ("title", "doi", "url")
+                    if isinstance(value := form.get(name), str)
+                }
+            return await run_in_threadpool(
+                sessions.add_user_upload,
+                session_id,
+                pdf_bytes,
+                title=fields.get("title", "")[:500],
+                doi=fields.get("doi", "")[:300] or None,
+                url=fields.get("url") or None,
+                owner_token=owner,
+            )
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise http_error(exc) from exc
 
 
 @app.post("/api/conductor/{session_id}/resume")
 def api_resume(session_id: str, body: dict[str, Any], request: Request) -> dict[str, Any]:
     try:
-        owner = _owner_token_from_request(request, body)
-        body = dict(body)
-        body.pop("owner_token", None)
-        return sessions.resume_conductor(session_id, body, owner_token=owner)
-    except (PermissionError, ValueError) as exc:
-        raise _http_from_session_error(exc) from exc
+        return sessions.resume_conductor(
+            session_id, body, owner_token=_owner_token_from_request(request)
+        )
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise http_error(exc) from exc
+
+
+@app.post("/api/conductor/{session_id}/cancel")
+def api_cancel(session_id: str, request: Request) -> dict[str, bool]:
+    """Stop a run and delete its uploads and results from the server."""
+
+    try:
+        sessions.cancel_conductor(session_id, owner_token=_owner_token_from_request(request))
+    except Exception as exc:
+        raise http_error(exc) from exc
+    return {"ok": True}
 
 
 @app.get("/api/conductor/memory/thread/{thread_id}")
@@ -525,7 +565,7 @@ def api_thread_memory_status(thread_id: str) -> dict[str, Any]:
     try:
         return sessions.get_thread_memory_status(thread_id)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise http_error(exc) from exc
 
 
 @app.get("/api/conductor/{session_id}/status")
@@ -535,8 +575,25 @@ def api_status(session_id: str, request: Request) -> dict[str, Any]:
             session_id,
             owner_token=_owner_token_from_request(request),
         )
-    except (PermissionError, ValueError) as exc:
-        raise _http_from_session_error(exc) from exc
+    except Exception as exc:
+        raise http_error(exc) from exc
+
+
+def _client_mcp_from_headers(request: Request) -> dict[str, Any] | None:
+    """
+    The visitor's own OpenAlex key and Unpaywall email for a PDF download.
+
+    Public mode only: the server forgets them when a run ends, and some PDFs can not
+    be found without them.
+    """
+
+    if not config.client_credentials_only():
+        return None
+    key = (request.headers.get("x-maya-openalex-key") or "").strip()[:200]
+    email = (request.headers.get("x-maya-unpaywall-email") or "").strip()[:200]
+    if not key and not email:
+        return None
+    return {"unpaywall_email": email, "providers": {"openalex": {"api_key": key}}}
 
 
 @app.get("/api/conductor/{session_id}/papers/{candidate_id}/pdf")
@@ -548,15 +605,10 @@ def api_paper_pdf(session_id: str, candidate_id: str, request: Request) -> FastA
             session_id,
             candidate_id,
             owner_token=_owner_token_from_request(request),
+            client_mcp=_client_mcp_from_headers(request),
         )
-    except PermissionError as exc:
-        raise _http_from_session_error(exc) from exc
-    except ValueError as exc:
-        msg = str(exc)
-        status = 404 if "not found" in msg.lower() or "Session not found" in msg else 400
-        raise HTTPException(status_code=status, detail=msg) from exc
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise http_error(exc, status_code=502, fallback="The PDF could not be prepared.") from exc
 
     return FastAPIResponse(
         content=content,
@@ -576,14 +628,8 @@ def api_run_report_pdf(session_id: str, request: Request) -> FastAPIResponse:
             session_id,
             owner_token=_owner_token_from_request(request),
         )
-    except PermissionError as exc:
-        raise _http_from_session_error(exc) from exc
-    except ValueError as exc:
-        msg = str(exc)
-        status = 404 if "not found" in msg.lower() or "Session not found" in msg else 400
-        raise HTTPException(status_code=status, detail=msg) from exc
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise http_error(exc, status_code=502, fallback="The PDF could not be prepared.") from exc
 
     return FastAPIResponse(
         content=content,
@@ -603,14 +649,8 @@ def api_token_usage_pdf(session_id: str, request: Request) -> FastAPIResponse:
             session_id,
             owner_token=_owner_token_from_request(request),
         )
-    except PermissionError as exc:
-        raise _http_from_session_error(exc) from exc
-    except ValueError as exc:
-        msg = str(exc)
-        status = 404 if "not found" in msg.lower() or "Session not found" in msg else 400
-        raise HTTPException(status_code=status, detail=msg) from exc
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise http_error(exc, status_code=502, fallback="The PDF could not be prepared.") from exc
 
     return FastAPIResponse(
         content=content,

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 from typing import TYPE_CHECKING
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from maya.teams.research.schemas.types import PaperCandidate
 from maya.teams.results.fulltext_access import access_from_analysis, no_highlights_reason
@@ -64,6 +65,16 @@ def _parse_arxiv_id(value: str | None) -> str | None:
     return None
 
 
+def _without_api_key(url: str | None) -> str | None:
+    """OpenAlex content links carry the visitor's key; views are sent to the browser."""
+
+    if not url or "api_key=" not in url:
+        return url
+    parts = urlsplit(url)
+    query = [(k, v) for k, v in parse_qsl(parts.query) if k.lower() != "api_key"]
+    return urlunsplit(parts._replace(query=urlencode(query)))
+
+
 def resolve_pdf_for_candidate(
     candidate: PaperCandidate,
 ) -> tuple[str | None, str | None]:
@@ -104,12 +115,15 @@ def resolve_pdf_for_candidate(
         try:
             from maya_papers_mcp.fulltext import resolve_pdf_url
 
-            pdf_url, source, _abstract = resolve_pdf_url(
-                doi=str(doi).strip(),
-                url=url or None,
-                title=candidate.get("title"),
-            )
-            return pdf_url, source
+            from maya.conductor.credential_context import papers_client_context
+
+            with papers_client_context():
+                pdf_url, source, _abstract = resolve_pdf_url(
+                    doi=str(doi).strip(),
+                    url=url or None,
+                    title=candidate.get("title"),
+                )
+            return _without_api_key(pdf_url), source
         except Exception:
             return None, None
 

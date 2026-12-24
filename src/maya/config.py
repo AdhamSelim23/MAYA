@@ -45,10 +45,25 @@ Conductor memory (SQLite):
 
 Site access (public hosting):
   MAYA_SITE_ACCESS_CODE       — shared access code; when set, /api/* requires login
-  MAYA_SITE_AUTH_SECRET       — optional HMAC secret for session cookies (recommended)
+  MAYA_SITE_AUTH_SECRET       — signs session cookies; required in public mode (32+ random chars)
   MAYA_SITE_AUTH_TTL_SEC      — session cookie lifetime in seconds (default: 604800)
 
+  MAYA_ALLOW_INSECURE_OPEN_ACCESS — set to 1 to run without a code although others can connect
+  MAYA_ALLOWED_HOSTS          — host names answered to (default: localhost + IPs locally, any in public)
+  MAYA_LLM_BASE_URL_ALLOWLIST — https base URLs visitors may choose in public mode (default: none)
+
+Sessions and uploads:
+  MAYA_SESSION_TTL_MIN        — idle lifetime of runs, results, uploads (default: 120 public, 1440 local)
+  MAYA_SESSION_MAX_AGE_HOURS  — absolute lifetime (default: 24)
+  MAYA_MAX_CONCURRENT_RUNS    — runs in progress at once (default: 4)
+  MAYA_MAX_OPEN_SESSIONS      — sessions kept in memory (default: 50)
+  MAYA_MAX_UPLOAD_PDF_MB / _PDF_PAGES / _TEXT_CHARS — per-PDF limits (default: 25 / 500 / 2000000)
+  MAYA_MAX_UPLOADS_PER_SESSION — PDFs per run (default: 10)
+
 Rate limits (public hosting backstop; single worker):
+  MAYA_TRUSTED_PROXY_HOPS     — proxies that append to X-Forwarded-For (default: 0 = ignore header)
+  MAYA_RL_LOGIN_FAILURES_PER_HOUR — wrong access codes from all IPs together (default: 100)
+  MAYA_RL_UPLOAD_PER_HOUR     — max PDF uploads per IP (default: 60)
   MAYA_RATE_LIMIT_ENABLED     — 1/0; default on in public mode (memory off), off locally
   MAYA_RL_START_PER_HOUR      — max POST /api/conductor/start per IP (default: 8)
   MAYA_RL_LOGIN_PER_HOUR      — max POST /api/auth/login per IP (default: 30)
@@ -80,6 +95,9 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
+
+from maya.safe_errors import PublicError
 
 
 def _load_dotenv() -> None:
@@ -133,6 +151,10 @@ def _emptyish_env(value: str | None) -> bool:
     return stripped.lower() in ("", "null", "none")
 
 
+def _clean_setting(value: object) -> str:
+    return "" if _emptyish_env(None if value is None else str(value)) else str(value).strip()
+
+
 def get_openai_model_name() -> str:
     """
     Return the OpenAI chat model name to use.
@@ -160,6 +182,8 @@ def get_openai_base_url() -> str | None:
         if _emptyish_env(raw if raw is None else str(raw)):
             return None
         return str(raw).strip().rstrip("/")
+    if client_credentials_only():
+        return None
     raw = os.environ.get("OPENAI_BASE_URL") or os.environ.get("OPENAI_API_BASE")
     if _emptyish_env(raw):
         return None
@@ -183,6 +207,10 @@ def get_openai_api_key() -> str | None:
         if "placeholder" in key.lower():
             return None
         return key
+
+    # Public hosting never lends a server key to a visitor.
+    if client_credentials_only():
+        return None
 
     raw = os.environ.get("OPENAI_API_KEY")
     if _emptyish_env(raw):
@@ -243,16 +271,87 @@ def get_llm_max_retries() -> int:
         return 2
 
 
-def build_chat_openai_kwargs() -> dict[str, object]:
+OPENAI_OFFICIAL_BASE_URL = "https://api.openai.com/v1"
+
+
+def normalize_base_url(url: str) -> str:
+    """Canonical ``scheme://host[:port]/path`` for comparing base URLs."""
+
+    raw = (url or "").strip()
+    if not raw:
+        return ""
+    try:
+        parts = urlsplit(raw)
+        port = parts.port
+    except ValueError:
+        return ""
+    host = (parts.hostname or "").lower()
+    if not host or parts.username or parts.password or parts.query or parts.fragment:
+        return ""
+    scheme = parts.scheme.lower()
+    if port and port != {"https": 443, "http": 80}.get(scheme):
+        host = f"{host}:{port}"
+    return f"{scheme}://{host}{parts.path.rstrip('/')}"
+
+
+def get_llm_base_url_allowlist() -> list[str]:
+    """
+    Base URLs visitors may choose in public mode (``MAYA_LLM_BASE_URL_ALLOWLIST``).
+
+    Comma-separated, https only; other entries are ignored.
+    """
+
+    raw = os.environ.get("MAYA_LLM_BASE_URL_ALLOWLIST") or ""
+    urls = (normalize_base_url(item) for item in raw.split(","))
+    return [url for url in urls if url.startswith("https://")]
+
+
+def is_allowed_public_base_url(url: str) -> bool:
+    """True when ``url`` is empty (official API) or on the operator allow-list."""
+
+    if not (url or "").strip():
+        return True
+    normalized = normalize_base_url(url)
+    return bool(normalized) and normalized in get_llm_base_url_allowlist()
+
+
+def build_chat_openai_kwargs(settings: dict | None = None) -> dict[str, object]:
     """
     Keyword arguments for ``langchain_openai.ChatOpenAI``.
 
-    When ``OPENAI_BASE_URL`` is set without a real key, uses ``OPENAI_API_KEY_DUMMY``
-    (many local gateways still expect a non-empty string).
+    Uses ``settings`` when given, else the active run credentials, else (local mode
+    only) the environment. A custom base URL without a key gets
+    ``OPENAI_API_KEY_DUMMY`` (many local gateways still expect a non-empty string).
+
+    The key and base URL are always passed explicitly when they come from a
+    visitor: ``ChatOpenAI`` silently falls back to ``OPENAI_API_KEY`` and
+    ``OPENAI_BASE_URL`` for anything missing.
     """
 
+    public = client_credentials_only()
+    explicit = settings if settings is not None else _active_llm_settings()
+    if explicit is None and public:
+        raise PublicError("Language model settings are required — add yours in Settings.")
+
+    if explicit is not None:
+        model = str(explicit.get("model") or "").strip() or get_openai_model_name()
+        base_url = _clean_setting(explicit.get("base_url")).rstrip("/") or None
+        api_key = _clean_setting(explicit.get("api_key")) or None
+        if api_key and "placeholder" in api_key.lower():
+            api_key = None
+        if public and base_url and not is_allowed_public_base_url(base_url):
+            raise PublicError("This site does not allow a custom language model base URL.")
+        if not base_url:
+            if not api_key:
+                raise PublicError("An API key is required for the language model.")
+            base_url = OPENAI_OFFICIAL_BASE_URL
+    else:
+        model = get_openai_model_name()
+        base_url = get_openai_base_url()
+        api_key = get_openai_api_key()
+
     kwargs: dict[str, object] = {
-        "model": get_openai_model_name(),
+        "model": model,
         "temperature": 0,
     }
     seed = get_llm_seed()
@@ -260,11 +359,9 @@ def build_chat_openai_kwargs() -> dict[str, object]:
         # Reproducibility: OpenAI honours ``seed``; gateways that don't simply
         # ignore it, so this is safe to always pass when configured.
         kwargs["seed"] = seed
-    base_url = get_openai_base_url()
     if base_url:
         kwargs["base_url"] = base_url
 
-    api_key = get_openai_api_key()
     if api_key is not None:
         kwargs["api_key"] = api_key
     elif base_url:

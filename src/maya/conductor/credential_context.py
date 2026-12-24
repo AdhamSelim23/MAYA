@@ -76,7 +76,10 @@ def _env_credentials_context(
 ):
     """Apply credentials to the environment, then restore the prior values."""
 
-    if not llm_settings and not mcp_settings:
+    from maya import config
+
+    if (not llm_settings and not mcp_settings) or config.client_credentials_only():
+        # Public mode must never put a visitor's credentials in the environment.
         yield
         return
 
@@ -112,7 +115,7 @@ def session_credentials_context(
     from maya import config
     from maya.conductor.research_settings import research_settings_override
 
-    if config.client_credentials_only() and (llm_settings or mcp_settings or research_settings):
+    if config.client_credentials_only():
         try:
             with bind_run_credentials(llm_settings, mcp_settings, research_settings) as cred_id:
                 with research_settings_override(research_settings):
@@ -140,12 +143,48 @@ def temporary_credentials_context(
 
     from maya import config
 
-    if config.client_credentials_only() and (llm_settings or mcp_settings):
+    if config.client_credentials_only():
         with bind_run_credentials(llm_settings, mcp_settings, None):
             yield
         return
 
     with _env_credentials_context(llm_settings, mcp_settings):
+        yield
+
+
+@contextmanager
+def papers_client_context() -> Iterator[None]:
+    """
+    Let this thread call ``maya_papers_mcp`` clients with the active run's keys.
+
+    In public mode the server's own provider credentials are hidden, also when no
+    run is active. In local mode the environment already holds the user's settings.
+    """
+
+    from maya import config
+    from maya.conductor.run_credentials import get_active_mcp_settings
+
+    if not config.client_credentials_only():
+        yield
+        return
+    with papers_settings_overlay(get_active_mcp_settings()):
+        yield
+
+
+@contextmanager
+def papers_settings_overlay(
+    settings: dict[str, Any] | None,
+    extra: dict[str, str] | None = None,
+) -> Iterator[None]:
+    """Bind explicit provider settings for this thread, isolated from ``os.environ``."""
+
+    from maya_papers_mcp.runtime_env import override_env
+
+    from maya.conductor.mcp_settings import mcp_settings_env_overlay, normalize_settings
+
+    values = mcp_settings_env_overlay(settings) if settings else {}
+    doc = normalize_settings(settings) if settings else None
+    with override_env({**values, **(extra or {})}, isolated=True, settings=doc):
         yield
 
 
@@ -158,6 +197,8 @@ def active_cred_id_for_graph() -> str | None:
 __all__ = [
     "CONFIG_KEY",
     "active_cred_id_for_graph",
+    "papers_client_context",
+    "papers_settings_overlay",
     "session_credentials_context",
     "temporary_credentials_context",
 ]

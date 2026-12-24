@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import sys
 import threading
 from collections.abc import AsyncIterator, Coroutine
 from contextlib import asynccontextmanager
@@ -56,6 +57,10 @@ def _parse_command_line(command_line: str) -> tuple[str, list[str]]:
     parts = command_line.strip().split()
     if not parts:
         raise McpNotConfiguredError("MAYA_MCP_COMMAND is empty")
+    if parts[0] in ("python", "python3"):
+        # The interpreter running MAYA has the bundled server installed; whichever
+        # ``python`` is first on PATH may not.
+        return sys.executable, parts[1:]
     return parts[0], parts[1:]
 
 
@@ -91,53 +96,56 @@ def run_on_research_loop(coro: Coroutine[Any, Any, _T]) -> _T:
             _RESEARCH_LOOP_CRED_ID = previous
 
 
+# Non-secret settings the papers server needs. Public mode passes only these, so a
+# server secret (known or added later) can not reach the subprocess by accident.
+_PUBLIC_ENV_PASSTHROUGH = frozenset(
+    {
+        "PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "COMSPEC", "TEMP", "TMP", "TMPDIR", "HOME",
+        "USERPROFILE", "APPDATA", "LOCALAPPDATA", "LANG", "LC_ALL", "LD_LIBRARY_PATH",
+        "VIRTUAL_ENV", "PYTHONPATH", "PYTHONUNBUFFERED", "PYTHONIOENCODING",
+        "PYTHONDONTWRITEBYTECODE", "SSL_CERT_FILE", "SSL_CERT_DIR",
+        "HTTP_TIMEOUT_SEC", "PDF_MAX_MB", "ARXIV_USER_AGENT", "ARXIV_MIN_INTERVAL_SEC",
+        "ARXIV_MAX_FETCH_SEC", "ARXIV_MAX_RETRIES", "ARXIV_429_COOLDOWN_SEC",
+        "SEMANTIC_SCHOLAR_MIN_INTERVAL_SEC", "SEMANTIC_SCHOLAR_MAX_RETRIES",
+        "SEMANTIC_SCHOLAR_429_COOLDOWN_SEC", "MAYA_ARXIV_LOCK_PATH", "MAYA_S2_LOCK_PATH",
+        "MAYA_FULLTEXT_BODY_MAX_CHARS", "MAYA_RESEARCHER_FULLTEXT_UNLIMITED",
+    }
+)  # fmt: skip
+
+# The papers server never needs these, in any mode.
+_NEVER_PASSED_PREFIXES = ("OPENAI_", "MAYA_SITE_")
+
+
 def mcp_subprocess_env() -> dict[str, str]:
     """
     Environment for the spawned MCP subprocess.
 
-    Starts from the MCP SDK default env, merges non-secret parent env, then
-    overlays the active per-run MCP settings (visitor Unpaywall / provider keys)
-    so concurrent users do not inherit each other's secrets from ``os.environ``.
+    Public mode: an allow-list of non-secret variables plus the active visitor's
+    own provider keys, and nothing else — also when no visitor is active or the
+    lookup fails. Local mode: the user's environment, which holds their settings.
     """
 
-    try:
-        from mcp.client.stdio import get_default_environment
+    from maya.config import client_credentials_only
 
-        env = dict(get_default_environment())
-    except Exception:
-        env = {}
+    if not client_credentials_only():
+        return {
+            key: value
+            for key, value in os.environ.items()
+            if not key.upper().startswith(_NEVER_PASSED_PREFIXES)
+        }
 
-    # Inherit PATH and non-credential Maya config from the parent process.
-    skip = {
-        "OPENAI_API_KEY",
-        "UNPAYWALL_EMAIL",
-        "SEMANTIC_SCHOLAR_API_KEY",
-        "OPENALEX_API_KEY",
-        "OPENALEX_MAILTO",
-        "MAYA_PAPERS_SETTINGS_PATH",
-        "MAYA_PAPERS_SEARCH_SOURCES",
-    }
-    for key, value in os.environ.items():
-        if value is None or key in skip:
-            continue
-        env[key] = value
+    from maya.conductor.mcp_settings import mcp_settings_env_overlay
+    from maya.conductor.run_credentials import get_active_cred_id, get_bundle
 
-    try:
-        from maya.conductor.mcp_settings import mcp_settings_env_overlay
-        from maya.conductor.run_credentials import get_active_cred_id, get_bundle
-
-        cred_id = (
-            _RESEARCH_LOOP_CRED_ID if _RESEARCH_LOOP_CRED_ID is not None else get_active_cred_id()
-        )
-        bundle = get_bundle(cred_id)
-        if bundle and bundle.mcp_settings:
-            env.update(mcp_settings_env_overlay(bundle.mcp_settings))
-            return env
-    except Exception:
-        pass
-
-    # Fallback: parent process env (local / non-client mode).
-    env.update({k: v for k, v in os.environ.items() if v is not None})
+    env = {k: v for k, v in os.environ.items() if k.upper() in _PUBLIC_ENV_PASSTHROUGH}
+    env["MAYA_PAPERS_NO_DOTENV"] = "1"
+    env["MAYA_PAPERS_SETTINGS_PATH"] = os.devnull
+    cred_id = _RESEARCH_LOOP_CRED_ID if _RESEARCH_LOOP_CRED_ID is not None else get_active_cred_id()
+    bundle = get_bundle(cred_id)
+    if bundle and bundle.mcp_settings:
+        overlay = mcp_settings_env_overlay(bundle.mcp_settings)
+        # Operator-set, non-secret limits win over the overlay's defaults.
+        env = {**overlay, **env}
     return env
 
 

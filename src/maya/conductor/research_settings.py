@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from maya import config
+from maya.safe_errors import PublicError
 
 _SETTINGS_LOCK = threading.RLock()
 _OVERRIDE = threading.local()
@@ -88,10 +89,10 @@ def normalize_research_settings(raw: dict[str, Any] | None) -> dict[str, Any]:
             else base["deep_search_refs_per_paper"]
         )
     except (TypeError, ValueError) as exc:
-        raise ValueError("deep_search_refs_per_paper must be an integer") from exc
+        raise PublicError("deep_search_refs_per_paper must be an integer") from exc
 
     if n < 1 or n > 20:
-        raise ValueError("deep_search_refs_per_paper must be between 1 and 20")
+        raise PublicError("deep_search_refs_per_paper must be between 1 and 20")
 
     try:
         searcher_limit = int(
@@ -100,10 +101,10 @@ def normalize_research_settings(raw: dict[str, Any] | None) -> dict[str, Any]:
             else base["max_results_per_searcher"]
         )
     except (TypeError, ValueError) as exc:
-        raise ValueError("max_results_per_searcher must be an integer") from exc
+        raise PublicError("max_results_per_searcher must be an integer") from exc
 
     if searcher_limit < 1 or searcher_limit > _MAX_RESULTS_PER_SEARCHER_CAP:
-        raise ValueError(
+        raise PublicError(
             f"max_results_per_searcher must be between 1 and {_MAX_RESULTS_PER_SEARCHER_CAP}"
         )
 
@@ -114,10 +115,10 @@ def normalize_research_settings(raw: dict[str, Any] | None) -> dict[str, Any]:
             else base["strict_score_cutoff_pct"]
         )
     except (TypeError, ValueError) as exc:
-        raise ValueError("strict_score_cutoff_pct must be an integer") from exc
+        raise PublicError("strict_score_cutoff_pct must be an integer") from exc
 
     if cutoff_pct < 1 or cutoff_pct > 100:
-        raise ValueError("strict_score_cutoff_pct must be between 1 and 100")
+        raise PublicError("strict_score_cutoff_pct must be between 1 and 100")
 
     return {
         "version": int(raw.get("version") or 1),

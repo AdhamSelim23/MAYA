@@ -11,6 +11,7 @@ from maya.conductor.schemas.types import ConductorState
 from maya.memory.retrieve import retrieve_memory
 from maya.memory.schemas.types import MemoryContext, MemoryRecord, StoreMemoryResult
 from maya.memory.store import store_memory
+from maya.safe_errors import report
 
 
 def run_memory_retrieve(
@@ -75,13 +76,14 @@ def run_memory_store(
     try:
         store_fn(record)
     except Exception as exc:
+        message = report("memory store failed", exc)
         plan = mark_step_status(
             state["macro_plan"],
             "memory_store",
             "failed",
-            reason=str(exc),
+            reason=message,
         )
-        return {**state, "macro_plan": plan, "error": str(exc)}, False, str(exc)
+        return {**state, "macro_plan": plan, "error": message}, False, message
 
     plan = mark_step_status(state["macro_plan"], "memory_store", "completed")
     return {**state, "macro_plan": plan}, True, None

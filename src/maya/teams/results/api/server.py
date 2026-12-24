@@ -8,17 +8,31 @@ Run::
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from maya.conductor.api.errors import http_error
+from maya.conductor.api.guards import AllowedHostMiddleware
+from maya.conductor.api.startup_checks import require_private_dev_server
 from maya.teams.results.api import sessions
 
+
+@asynccontextmanager
+async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
+    # Development server without login or session ownership: this computer only.
+    require_private_dev_server()
+    yield
+
+
 app = FastAPI(
+    lifespan=_lifespan,
     title="Maya Results API",
     description="Backend for Team 2 full-text analysis GUI",
     version="0.1.0",
@@ -35,6 +49,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.add_middleware(AllowedHostMiddleware)
 
 
 class StartRequest(BaseModel):
@@ -57,10 +73,8 @@ def health() -> dict[str, str]:
 def api_start(body: StartRequest) -> dict[str, Any]:
     try:
         return sessions.start_results(body.research_report)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise http_error(exc) from exc
 
 
 @app.post("/api/results/{session_id}/g3")
@@ -70,10 +84,8 @@ def api_g3(session_id: str, body: G3Request) -> dict[str, Any]:
             session_id,
             {"selected_candidate_ids": body.selected_candidate_ids},
         )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise http_error(exc) from exc
 
 
 _GUI_DIST = Path(__file__).resolve().parents[5] / "gui-results" / "dist"

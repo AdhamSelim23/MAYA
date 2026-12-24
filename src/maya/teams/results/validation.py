@@ -7,6 +7,7 @@ All validators raise ``ValueError`` with a short message on failure.
 from __future__ import annotations
 
 from maya.config import get_g3_max_paper_selection, get_max_papers_to_analyze, is_team2_enabled
+from maya.safe_errors import PublicError
 from maya.teams.research.schemas.types import (
     ResearchReport,
     ResearchReportStatus,
@@ -59,24 +60,24 @@ def validate_research_report(report: ResearchReport) -> None:
 
     status = report.get("status")
     if status not in _VALID_RESEARCH_STATUSES:
-        raise ValueError(
+        raise PublicError(
             f"research_report.status must be one of {sorted(_VALID_RESEARCH_STATUSES)}"
         )
 
     user_prompt = (report.get("user_prompt") or "").strip()
     if not user_prompt:
-        raise ValueError("research_report must include a non-empty user_prompt")
+        raise PublicError("research_report must include a non-empty user_prompt")
 
     if report.get("extraction_scheme") is None:
-        raise ValueError("research_report must include extraction_scheme")
+        raise PublicError("research_report must include extraction_scheme")
     validate_extraction_scheme(report["extraction_scheme"])
 
     if report.get("relevance_form") is None:
-        raise ValueError("research_report must include relevance_form")
+        raise PublicError("research_report must include relevance_form")
 
     criteria = (report.get("relevance_form") or {}).get("criteria") or []
     if not criteria:
-        raise ValueError("research_report.relevance_form must have at least one criterion")
+        raise PublicError("research_report.relevance_form must have at least one criterion")
 
     for paper in report.get("papers") or []:
         _validate_scored_paper_shape(paper)
@@ -85,13 +86,13 @@ def validate_research_report(report: ResearchReport) -> None:
 def _validate_scored_paper_shape(paper: ScoredPaper) -> None:
     candidate = paper.get("candidate")
     if not candidate:
-        raise ValueError("each ScoredPaper must include candidate")
+        raise PublicError("each ScoredPaper must include candidate")
     cid = (candidate.get("candidate_id") or "").strip()
     if not cid:
-        raise ValueError("each candidate must have a non-empty candidate_id")
+        raise PublicError("each candidate must have a non-empty candidate_id")
     title = (candidate.get("title") or "").strip()
     if not title:
-        raise ValueError(f"candidate {cid} must have a non-empty title")
+        raise PublicError(f"candidate {cid} must have a non-empty title")
 
 
 def build_papers_offered(
@@ -155,22 +156,24 @@ def validate_g3_resume(
     """
 
     if not payload.get("confirmed"):
-        raise ValueError("G3 resume must have confirmed=true")
+        raise PublicError("G3 resume must have confirmed=true")
 
     if not is_team2_enabled():
-        raise ValueError(
+        raise PublicError(
             "Paper analysis is disabled (set MAYA_TEAM2_ENABLED=1 to enable Team 2 / G3)"
         )
 
     selected_ids = payload.get("selected_candidate_ids") or []
     if len(selected_ids) < 1:
-        raise ValueError("select at least one paper at G3")
+        raise PublicError("select at least one paper at G3")
 
     cap = max_selection if max_selection is not None else get_g3_max_paper_selection()
     if cap is not None and cap < 1:
         cap = None
     if cap is not None and len(selected_ids) > cap:
-        raise ValueError(f"at most {cap} papers may be selected at G3 (MAYA_MAX_PAPERS_TO_ANALYZE)")
+        raise PublicError(
+            f"at most {cap} papers may be selected at G3 (MAYA_MAX_PAPERS_TO_ANALYZE)"
+        )
 
     upload_papers = payload.get("upload_scored_papers") or []
     upload_ids = {
@@ -183,12 +186,12 @@ def validate_g3_resume(
     for cid in selected_ids:
         cid = str(cid).strip()
         if not cid:
-            raise ValueError("selected_candidate_ids must not contain empty strings")
+            raise PublicError("selected_candidate_ids must not contain empty strings")
         if cid in seen:
-            raise ValueError(f"duplicate selected_candidate_id: {cid}")
+            raise PublicError(f"duplicate selected_candidate_id: {cid}")
         seen.add(cid)
         if cid not in allowed:
-            raise ValueError(f"unknown or unavailable candidate_id at G3: {cid}")
+            raise PublicError(f"unknown or unavailable candidate_id at G3: {cid}")
 
 
 def apply_g3_resume_fields(
@@ -222,7 +225,9 @@ def apply_g3_resume_fields(
     ]
     selected = derive_selected_papers(all_papers, list(payload["selected_candidate_ids"]))
     if len(selected) != len(payload["selected_candidate_ids"]):
-        raise ValueError("one or more selected papers were not found in research_report or uploads")
+        raise PublicError(
+            "one or more selected papers were not found in research_report or uploads"
+        )
 
     out: dict[str, object] = {
         "selected_candidate_ids": list(payload["selected_candidate_ids"]),
@@ -270,19 +275,19 @@ def validate_results_report(report: ResultsReport) -> None:
 
     status = report.get("status")
     if status not in _VALID_RESULTS_STATUSES:
-        raise ValueError(f"ResultsReport.status must be one of {sorted(_VALID_RESULTS_STATUSES)}")
+        raise PublicError(f"ResultsReport.status must be one of {sorted(_VALID_RESULTS_STATUSES)}")
 
     if not (report.get("user_prompt") or "").strip():
-        raise ValueError("ResultsReport must include user_prompt")
+        raise PublicError("ResultsReport must include user_prompt")
 
     ranked = report.get("ranked_papers") or []
     ranks = [entry.get("rank") for entry in ranked]
     if ranks and sorted(ranks) != list(range(1, len(ranks) + 1)):
-        raise ValueError("ranked_papers ranks must be 1..N without gaps")
+        raise PublicError("ranked_papers ranks must be 1..N without gaps")
 
     stats = report.get("stats")
     if stats is None:
-        raise ValueError("ResultsReport must include stats")
+        raise PublicError("ResultsReport must include stats")
 
 
 def compute_results_report_status(
@@ -316,4 +321,4 @@ def validate_phase_transition(current: Team2Phase, new: Team2Phase) -> None:
         "done": [],
     }
     if new not in allowed.get(current, []):
-        raise ValueError(f"invalid phase transition: {current} -> {new}")
+        raise PublicError(f"invalid phase transition: {current} -> {new}")

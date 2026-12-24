@@ -40,6 +40,7 @@ from maya.llm_usage import (
 from maya.memory.retrieve import retrieve_memory
 from maya.memory.schemas.types import MemoryContext, StoreMemoryResult
 from maya.memory.store import store_memory
+from maya.safe_errors import PublicError, report
 from maya.teams.research.cli_io import extract_interrupt_value
 from maya.teams.research.graph.build import build_team1_bundle, build_team1_graph
 from maya.teams.research.progress_hooks import (
@@ -114,14 +115,18 @@ def _register_run(thread_id: str, handles: _RunHandles) -> None:
 def _get_handles(thread_id: str) -> _RunHandles:
     handles = _RUNS.get(thread_id)
     if handles is None:
-        raise ValueError(
-            f"no active conductor run for thread_id={thread_id!r}; call start_run first"
-        )
+        raise PublicError("This run is no longer active — start a new run.")
     return handles
 
 
 def _unregister_run(thread_id: str) -> None:
     _RUNS.pop(thread_id, None)
+
+
+def release_run(thread_id: str) -> None:
+    """Free the graphs and checkpoints of a run that will not be resumed."""
+
+    _unregister_run(thread_id)
 
 
 def _new_base_state(
@@ -706,7 +711,7 @@ def start_run(
             }
         return _run_team1_until_blocked(state, handles, deps=d)
     except Exception as exc:
-        return _fail_run(state, str(exc))
+        return _fail_run(state, report("run failed", exc))
 
 
 def resume_run(
@@ -731,17 +736,13 @@ def resume_run(
         try:
             return _handle_g_confirm_resume(state, payload, store_fn=d.store_memory)
         except Exception as exc:
-            return _fail_run(state, str(exc))
+            return _fail_run(state, report("run failed", exc))
 
     try:
         handles = _get_handles(tid)
-    except ValueError:
+    except PublicError as exc:
         if deps is None:
-            return _fail_run(
-                state,
-                f"no active graphs for thread_id={tid!r}; "
-                "call register_run_for_state() or start_run() first",
-            )
+            return _fail_run(state, str(exc))
         register_run_for_state(state, deps=deps)
         handles = _get_handles(tid)
 
@@ -753,14 +754,14 @@ def resume_run(
             interrupt = _interrupt_from_result(result, team="team1")
             if interrupt:
                 return _set_interrupt(cleared, interrupt)
-            report = _research_report_from_result(result)
-            if report is None:
+            research = _research_report_from_result(result)
+            if research is None:
                 return _fail_run(state, "Team 1 resume did not produce ResearchReport")
-            return _after_team1_complete(cleared, handles, report, deps=d)
+            return _after_team1_complete(cleared, handles, research, deps=d)
 
         if kind == "g3":
-            report = state.get("research_report")
-            if report is None:
+            research = state.get("research_report")
+            if research is None:
                 return _fail_run(state, "missing research_report for G3 resume")
             state = _stamp_team2_start({**state, "phase": "team2"})
             result = _invoke_team2(state, handles, Command(resume=payload), deps=d)
@@ -769,10 +770,10 @@ def resume_run(
             interrupt = _interrupt_from_result(result, team="team2")
             if interrupt:
                 return _set_interrupt(cleared, interrupt)
-            results = _results_report_from_result(result, research_report=report)
+            results = _results_report_from_result(result, research_report=research)
             cleared = {**cleared, "results_report": results}
             return _after_teams_complete(cleared)
 
         return _fail_run(state, f"unsupported interrupt kind: {kind}")
     except Exception as exc:
-        return _fail_run(state, str(exc))
+        return _fail_run(state, report("run failed", exc))

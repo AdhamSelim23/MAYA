@@ -12,6 +12,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from maya.config import get_scorer_abstract_chars, get_scorer_batch_size
 from maya.llm_budget import is_context_length_error, json_dumps_compact
+from maya.safe_errors import report
 from maya.teams.research.agents._llm_json import (
     invoke_json_with_retry,
     make_chat_model,
@@ -246,7 +247,7 @@ def _score_batch_with_split(
             usage_events,
         )
     except ValueError as exc:
-        return _scorer_fallback_on_parse_error(batch, str(exc)), []
+        return _scorer_fallback_on_parse_error(batch, report("scorer reply unusable", exc)), []
     except Exception as exc:
         if is_context_length_error(exc) and len(batch) > 1:
             mid = len(batch) // 2
@@ -272,7 +273,7 @@ def _score_batch_with_split(
             )
             return left + right, usage_left + usage_right
         if is_context_length_error(exc):
-            return _scorer_fallback_on_parse_error(batch, str(exc)), []
+            return _scorer_fallback_on_parse_error(batch, report("scorer reply unusable", exc)), []
         raise
 
 

@@ -8,6 +8,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from maya_papers_mcp.safe_http import redact_text
 from typing_extensions import TypedDict
 
 from maya.config import get_mcp_tool_fulltext
@@ -90,7 +91,7 @@ async def fetch_paper_fulltext(
     except Exception as exc:
         return {
             "document": None,
-            "error": str(exc),
+            "error": redact_text(exc),
             "retryable": _is_retryable_error(exc),
         }
 
@@ -103,7 +104,7 @@ async def fetch_paper_fulltext(
     except ValueError as exc:
         return {
             "document": None,
-            "error": str(exc),
+            "error": redact_text(exc),
             "retryable": False,
         }
 

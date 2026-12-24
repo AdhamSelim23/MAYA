@@ -8,6 +8,7 @@ expensive endpoints (start/login/settings probes).
 
 from __future__ import annotations
 
+import ipaddress
 import os
 import threading
 import time
@@ -16,6 +17,8 @@ from collections.abc import Callable
 
 from starlette.requests import Request
 from starlette.responses import JSONResponse
+
+_PRUNE_INTERVAL_SEC = 300.0
 
 
 def rate_limit_enabled() -> bool:
@@ -55,24 +58,86 @@ def api_limit_per_minute() -> int:
     return _positive_int("MAYA_RL_API_PER_MINUTE", 180)
 
 
-def client_ip(request: Request) -> str:
-    """Best-effort client IP (honors first X-Forwarded-For hop on Render/etc.)."""
+def login_failure_limit_per_hour() -> int:
+    """Failed logins from all addresses together before login pauses."""
 
-    forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
-    if forwarded:
-        return forwarded
-    real_ip = (request.headers.get("x-real-ip") or "").strip()
-    if real_ip:
-        return real_ip
-    if request.client and request.client.host:
-        return request.client.host
-    return "unknown"
+    return _positive_int("MAYA_RL_LOGIN_FAILURES_PER_HOUR", 100)
+
+
+def trusted_proxy_hops() -> int:
+    """
+    Number of proxies in front of MAYA that append to ``X-Forwarded-For``.
+
+    0 (default) ignores the header, which any client can write.
+    """
+
+    raw = (os.environ.get("MAYA_TRUSTED_PROXY_HOPS") or "").strip()
+    return min(int(raw), 20) if raw.isdigit() else 0
+
+
+def _address_key(value: str) -> str | None:
+    """Canonical address; IPv6 is grouped by /64, which one user controls."""
+
+    try:
+        ip = ipaddress.ip_address(value.strip().split("%", 1)[0])
+    except ValueError:
+        return None
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped is not None:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.ip_network((ip, 64), strict=False))
+    return str(ip)
+
+
+def client_ip(request: Request) -> str:
+    """
+    Address used for rate limits and access logs.
+
+    Each trusted proxy appends the address it saw, so with N trusted proxies the
+    Nth entry from the right was written by our own infrastructure. Everything to
+    its left came from the client and is ignored.
+    """
+
+    hops = trusted_proxy_hops()
+    if hops:
+        entries = ",".join(request.headers.getlist("x-forwarded-for")).split(",")
+        if len(entries) >= hops:
+            address = _address_key(entries[-hops])
+            if address:
+                return address
+    peer = request.client.host if request.client else ""
+    return _address_key(peer) or peer or "unknown"
 
 
 class _WindowCounter:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._events: dict[str, deque[float]] = defaultdict(deque)
+        self._windows: dict[str, float] = {}
+        self._next_prune = 0.0
+
+    def _prune(self, now: float) -> None:
+        """Drop buckets with no hit inside their window (caller holds the lock)."""
+
+        if now < self._next_prune:
+            return
+        self._next_prune = now + _PRUNE_INTERVAL_SEC
+        for key in list(self._events):
+            events = self._events[key]
+            if not events or events[-1] < now - self._windows.get(key, 0.0):
+                self._events.pop(key, None)
+                self._windows.pop(key, None)
+
+    def blocked(self, key: str, *, limit: int, window_sec: float) -> int:
+        """Seconds until ``key`` may be used again, or 0; records nothing."""
+
+        now = time.monotonic()
+        with self._lock:
+            q = self._events.get(key)
+            recent = [t for t in q or () if t >= now - window_sec]
+            if len(recent) < limit:
+                return 0
+            return max(1, int(window_sec - (now - recent[0])) + 1)
 
     def hit(self, key: str, *, limit: int, window_sec: float) -> tuple[bool, int, int]:
         """
@@ -84,7 +149,9 @@ class _WindowCounter:
         now = time.monotonic()
         cutoff = now - window_sec
         with self._lock:
+            self._prune(now)
             q = self._events[key]
+            self._windows[key] = window_sec
             while q and q[0] < cutoff:
                 q.popleft()
             if len(q) >= limit:
@@ -96,6 +163,24 @@ class _WindowCounter:
 
 
 _COUNTER = _WindowCounter()
+_LOGIN_FAILURES = "login-failures"
+
+
+def login_retry_after_sec() -> int:
+    """
+    Seconds login is paused for everyone after too many wrong codes, else 0.
+
+    Per-IP limits do not stop guessing from many addresses. Visitors who are
+    already signed in are not affected.
+    """
+
+    return _COUNTER.blocked(
+        _LOGIN_FAILURES, limit=login_failure_limit_per_hour(), window_sec=3600.0
+    )
+
+
+def record_login_failure() -> None:
+    _COUNTER.hit(_LOGIN_FAILURES, limit=login_failure_limit_per_hour(), window_sec=3600.0)
 
 
 def _bucket_for(request: Request) -> str | None:
@@ -121,6 +206,8 @@ def _bucket_for(request: Request) -> str | None:
         return f"probe:{ip}"
     if method == "POST" and path == "/api/conductor/mcp-probe":
         return f"probe:{ip}"
+    if method == "POST" and path.endswith("/uploads"):
+        return f"upload:{ip}"
     # General API traffic (status polling, resume, settings GET, etc.)
     return f"api:{ip}"
 
@@ -130,17 +217,28 @@ def _limit_for_bucket(bucket: str) -> tuple[int, float]:
         return login_limit_per_hour(), 3600.0
     if bucket.startswith("start:"):
         return start_limit_per_hour(), 3600.0
+    if bucket.startswith("upload:"):
+        return _positive_int("MAYA_RL_UPLOAD_PER_HOUR", 60), 3600.0
     if bucket.startswith("probe:"):
         return _positive_int("MAYA_RL_PROBE_PER_HOUR", 40), 3600.0
     return api_limit_per_minute(), 60.0
 
 
-async def rate_limit_middleware(request: Request, call_next: Callable):
-    if not rate_limit_enabled():
-        return await call_next(request)
+def _bucket_active(bucket: str) -> bool:
+    if rate_limit_enabled():
+        return True
+    # Guessing the access code is limited wherever a code is set, unless limits were
+    # switched off explicitly.
+    return (
+        bucket.startswith("login:")
+        and bool((os.environ.get("MAYA_SITE_ACCESS_CODE") or "").strip())
+        and not (os.environ.get("MAYA_RATE_LIMIT_ENABLED") or "").strip()
+    )
 
+
+async def rate_limit_middleware(request: Request, call_next: Callable):
     bucket = _bucket_for(request)
-    if bucket is None:
+    if bucket is None or not _bucket_active(bucket):
         return await call_next(request)
 
     limit, window = _limit_for_bucket(bucket)

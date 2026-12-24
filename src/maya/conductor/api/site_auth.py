@@ -43,15 +43,17 @@ def get_site_auth_ttl_sec() -> int:
     return max(300, value)
 
 
+# Used when no secret is configured (local mode only; public mode refuses to start).
+# Never derived from the access code: anyone holding a cookie could then guess weak
+# codes offline. Sessions simply end when the process restarts.
+_PROCESS_SECRET = secrets.token_urlsafe(48)
+
+
 def _signing_secret() -> bytes:
-    explicit = (os.environ.get("MAYA_SITE_AUTH_SECRET") or "").strip()
-    if explicit:
-        return explicit.encode("utf-8")
-    code = get_site_access_code()
-    # Stable fallback so a single env var is enough for Alpha; prefer setting
-    # MAYA_SITE_AUTH_SECRET in production.
-    material = f"maya-site-auth-v1:{code}".encode()
-    return hashlib.sha256(material).digest()
+    secret = (os.environ.get("MAYA_SITE_AUTH_SECRET") or "").strip() or _PROCESS_SECRET
+    # The code is mixed in so that changing it signs everyone out.
+    material = f"maya-site-auth-v2:{get_site_access_code()}".encode()
+    return hmac.new(secret.encode("utf-8"), material, hashlib.sha256).digest()
 
 
 def verify_access_code(candidate: str) -> bool:

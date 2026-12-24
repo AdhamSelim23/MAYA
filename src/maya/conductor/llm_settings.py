@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from maya import config
+from maya.safe_errors import PublicError
 
 _SETTINGS_LOCK = threading.RLock()
 
@@ -57,10 +58,15 @@ def normalize_llm_settings(raw: dict[str, Any] | None) -> dict[str, Any]:
     api_key = str(raw.get("api_key") if raw.get("api_key") is not None else base["api_key"]).strip()
 
     if not model:
-        raise ValueError("model is required")
+        raise PublicError("model is required")
 
     if base_url and not base_url.startswith(("http://", "https://")):
-        raise ValueError("base_url must be an http(s) URL when set")
+        raise PublicError("base_url must be an http(s) URL when set")
+
+    if config.client_credentials_only() and not config.is_allowed_public_base_url(base_url):
+        raise PublicError(
+            "This site does not allow that base URL. Leave it empty to use the OpenAI API."
+        )
 
     if api_key.lower().startswith("replace") or "placeholder" in api_key.lower():
         api_key = ""
@@ -92,8 +98,24 @@ def load_llm_settings(*, create_default: bool = True) -> dict[str, Any]:
 
 
 def _preserve_api_key(incoming: dict[str, Any], existing: dict[str, Any]) -> dict[str, Any]:
+    """
+    Keep the stored key when the form leaves it empty and the endpoint is unchanged.
+
+    A key is only ever sent to the base URL it was saved for; otherwise anyone who
+    can change the URL could have the key delivered to a server of their choice.
+    """
+
+    saved_base = str(existing.get("base_url") or "").strip()
+    if existing and incoming.get("base_url") is None:
+        incoming["base_url"] = saved_base
+    new_base = str(incoming.get("base_url") or "").strip()
+    same_endpoint = new_base == saved_base or (
+        bool(config.normalize_base_url(new_base))
+        and config.normalize_base_url(new_base) == config.normalize_base_url(saved_base)
+    )
     if (
-        not str(incoming.get("api_key") or "").strip()
+        same_endpoint
+        and not str(incoming.get("api_key") or "").strip()
         and str(existing.get("api_key") or "").strip()
     ):
         incoming["api_key"] = existing["api_key"]
@@ -138,8 +160,10 @@ def save_llm_settings(
 
 
 def apply_llm_settings_to_env(settings: dict[str, Any] | None = None) -> None:
-    """Push LLM settings into process env (overrides ``.env`` for this process)."""
+    """Push LLM settings into process env (local mode only; overrides ``.env``)."""
 
+    if config.client_credentials_only():
+        return
     doc = normalize_llm_settings(settings or load_llm_settings(create_default=False))
     os.environ["OPENAI_MODEL"] = doc["model"]
 
@@ -166,7 +190,6 @@ def settings_for_api(raw: dict[str, Any] | None = None) -> dict[str, Any]:
             "base_url": "",
             "api_key": "",
             "api_key_set": False,
-            "settings_path": "",
         }
 
     doc = normalize_llm_settings(raw or load_llm_settings())
@@ -177,5 +200,4 @@ def settings_for_api(raw: dict[str, Any] | None = None) -> dict[str, Any]:
         "base_url": doc.get("base_url") or "",
         "api_key": "",
         "api_key_set": bool(key),
-        "settings_path": str(settings_path()),
     }

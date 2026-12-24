@@ -9,6 +9,8 @@ from __future__ import annotations
 import os
 from typing import Any, Literal, TypedDict
 
+from maya import config
+
 
 class ProviderFieldSpec(TypedDict, total=False):
     key: str
@@ -119,6 +121,16 @@ def provider_by_id(provider_id: str) -> ProviderSpec | None:
     return None
 
 
+def default_api_url(provider_id: str) -> str:
+    """The provider's official endpoint."""
+
+    spec = provider_by_id(provider_id)
+    for field in (spec or {}).get("fields") or []:
+        if field["key"] == "api_url":
+            return field.get("default", "")
+    return ""
+
+
 def default_provider_config(spec: ProviderSpec) -> dict[str, Any]:
     cfg: dict[str, Any] = {"enabled": spec["id"] == "openalex"}
     for field in spec.get("fields") or []:
@@ -129,6 +141,10 @@ def default_provider_config(spec: ProviderSpec) -> dict[str, Any]:
 def default_mcp_settings() -> dict[str, Any]:
     return {
         "version": 1,
-        "unpaywall_email": (os.environ.get("UNPAYWALL_EMAIL") or "").strip(),
+        "unpaywall_email": (
+            ""
+            if config.client_credentials_only()
+            else (os.environ.get("UNPAYWALL_EMAIL") or "").strip()
+        ),
         "providers": {spec["id"]: default_provider_config(spec) for spec in MCP_DATABASE_PROVIDERS},
     }

@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from maya.conductor.api import sessions
+from maya.safe_errors import SessionNotFoundError
 
 
 def test_assert_session_owner_rejects_wrong_token() -> None:
@@ -25,5 +26,6 @@ def test_assert_session_owner_rejects_wrong_token() -> None:
         sessions._SESSIONS.pop(session_id, None)
 
 
-def test_assert_session_owner_unknown_session_is_noop() -> None:
-    sessions.assert_session_owner("does-not-exist", None)
+def test_assert_session_owner_unknown_session_is_denied() -> None:
+    with pytest.raises(SessionNotFoundError):
+        sessions.assert_session_owner("does-not-exist", None)

@@ -8,14 +8,15 @@ paper and plans Searcher tasks so the pipeline can grade and score them too.
 from __future__ import annotations
 
 import logging
-import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
 import httpx
 from langgraph.types import Overwrite
+from maya_papers_mcp.runtime_env import getenv, override_env
 
+from maya.conductor.credential_context import papers_client_context
 from maya.conductor.research_settings import get_deep_search_refs_per_paper
 from maya.config import (
     get_deep_search_max_parents,
@@ -53,22 +54,19 @@ _KEYLESS_DEEP_SEARCH_S2_ENV = {
 
 @contextmanager
 def _bounded_s2_env_when_keyless() -> Iterator[None]:
-    """Cap Semantic Scholar retries/cooldown for deep search when no key is set."""
+    """
+    Provider settings for reference lookups made from this process.
 
-    if (os.environ.get("SEMANTIC_SCHOLAR_API_KEY") or "").strip():
-        yield
-        return
+    Uses the active run's keys, and caps Semantic Scholar retries/cooldown when there
+    is no key. Bound to this thread: the environment is shared with other visitors.
+    """
 
-    backup = {key: os.environ.get(key) for key in _KEYLESS_DEEP_SEARCH_S2_ENV}
-    try:
-        os.environ.update(_KEYLESS_DEEP_SEARCH_S2_ENV)
-        yield
-    finally:
-        for key, value in backup.items():
-            if value is None:
-                os.environ.pop(key, None)
-            else:
-                os.environ[key] = value
+    with papers_client_context():
+        if (getenv("SEMANTIC_SCHOLAR_API_KEY") or "").strip():
+            yield
+            return
+        with override_env(_KEYLESS_DEEP_SEARCH_S2_ENV):
+            yield
 
 
 _REVIEW_MARKERS = (

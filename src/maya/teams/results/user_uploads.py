@@ -6,51 +6,52 @@ Builds ``ScoredPaper`` + ``FullPaperDocument`` from local PDF bytes.
 
 from __future__ import annotations
 
+import os
 import re
 import uuid
 
 from maya.config import get_max_section_chars
+from maya.safe_errors import PublicError
 from maya.teams.research.schemas.types import PaperCandidate, ScoredPaper
 from maya.teams.results.schemas.types import FullPaperDocument, PaperSection
 
 _UPLOAD_ID_PREFIX = "upload_"
-_MAX_PDF_BYTES_DEFAULT = 25 * 1024 * 1024
+
+
+def _env_int(name: str, default: int) -> int:
+    raw = (os.environ.get(name) or "").strip()
+    return max(1, int(raw)) if raw.isdigit() else default
 
 
 def get_max_upload_pdf_bytes() -> int:
-    import os
+    return _env_int("MAYA_MAX_UPLOAD_PDF_MB", 25) * 1024 * 1024
 
-    raw = os.environ.get("MAYA_MAX_UPLOAD_PDF_MB", "25").strip()
-    try:
-        mb = max(1, int(raw))
-    except ValueError:
-        mb = 25
-    return mb * 1024 * 1024
+
+def get_max_upload_pdf_pages() -> int:
+    return _env_int("MAYA_MAX_UPLOAD_PDF_PAGES", 500)
+
+
+def get_max_upload_text_chars() -> int:
+    return _env_int("MAYA_MAX_UPLOAD_TEXT_CHARS", 2_000_000)
+
+
+def get_max_uploads_per_session() -> int:
+    return _env_int("MAYA_MAX_UPLOADS_PER_SESSION", 10)
+
+
+def clean_upload_link(url: str | None) -> str | None:
+    """Accept only http(s) links; the UI shows them and the server may fetch them."""
+
+    value = (url or "").strip()
+    if not value:
+        return None
+    if len(value) > 2000 or not re.match(r"https?://[^\s/]+", value, re.IGNORECASE):
+        raise PublicError("Paper link must start with http:// or https://")
+    return value
 
 
 def new_upload_candidate_id() -> str:
     return f"{_UPLOAD_ID_PREFIX}{uuid.uuid4().hex[:12]}"
-
-
-def _extract_pdf_text(pdf_bytes: bytes) -> str:
-    try:
-        from maya_papers_mcp.fulltext import extract_text_from_pdf
-    except ImportError:
-        try:
-            import fitz  # pymupdf
-        except ImportError as exc:
-            raise RuntimeError(
-                'PDF upload requires pymupdf. Install with: pip install -e ".[gui]"'
-            ) from exc
-
-        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-        try:
-            parts = [page.get_text("text") for page in doc]
-            return "\n\n".join(parts).strip()
-        finally:
-            doc.close()
-    else:
-        return extract_text_from_pdf(pdf_bytes)
 
 
 def _sections_from_body(body: str, *, max_chars: int | None = None) -> list[PaperSection]:
@@ -102,22 +103,29 @@ def build_fullpaper_from_pdf(
 ) -> FullPaperDocument:
     """Extract text from PDF bytes into a ``FullPaperDocument``."""
 
-    try:
-        from maya_papers_mcp.fulltext import extract_page_texts_from_pdf
-        from maya_papers_mcp.normalize import make_sections_from_pdf_pages
+    from maya_papers_mcp.fulltext import PdfLimitError, extract_page_texts_from_pdf
+    from maya_papers_mcp.normalize import make_sections_from_pdf_pages
 
-        page_texts = extract_page_texts_from_pdf(pdf_bytes)
-        sections = make_sections_from_pdf_pages(page_texts)
-        if not any(s.get("section_id", "").startswith("sec_p") for s in sections):
-            raise ValueError("no page sections")
-    except Exception:
-        body = _extract_pdf_text(pdf_bytes)
-        if not body.strip():
-            raise ValueError("PDF contained no extractable text") from None
+    try:
+        page_texts = extract_page_texts_from_pdf(
+            pdf_bytes,
+            max_pages=get_max_upload_pdf_pages(),
+            max_chars=get_max_upload_text_chars(),
+        )
+    except PdfLimitError as exc:
+        raise PublicError(str(exc)) from exc
+    except Exception as exc:
+        raise PublicError("The PDF could not be read. It may be damaged or encrypted.") from exc
+
+    sections = make_sections_from_pdf_pages(page_texts)
+    if not any(s.get("section_id", "").startswith("sec_p") for s in sections):
+        body = "\n\n".join(page_texts).strip()
+        if not body:
+            raise PublicError("PDF contained no extractable text")
         sections = _sections_from_body(body)
 
     if not sections:
-        raise ValueError("Could not build sections from uploaded PDF")
+        raise PublicError("Could not build sections from uploaded PDF")
 
     return {
         "candidate_id": candidate_id,
@@ -195,11 +203,14 @@ def register_upload(
     """
 
     if not pdf_bytes:
-        raise ValueError("PDF file is empty")
+        raise PublicError("PDF file is empty")
 
     max_bytes = get_max_upload_pdf_bytes()
     if len(pdf_bytes) > max_bytes:
-        raise ValueError(f"PDF exceeds limit ({max_bytes // (1024 * 1024)} MB)")
+        raise PublicError(f"PDF exceeds limit ({max_bytes // (1024 * 1024)} MB)")
+    if not pdf_bytes.startswith(b"%PDF"):
+        raise PublicError("The file is not a PDF")
+    url = clean_upload_link(url)
 
     cid = candidate_id or new_upload_candidate_id()
     display_title = title.strip() or "Uploaded paper"
