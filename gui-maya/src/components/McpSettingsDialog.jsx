@@ -50,6 +50,8 @@ function mergeMcpPayloadForStorage(payload) {
     const prev = previous.providers[providerId];
     if (!prev || typeof prev !== 'object') continue;
     const merged = { ...cfg };
+    // A saved API key only belongs to the address it was entered for.
+    if (cfg.api_url && prev.api_url && cfg.api_url !== prev.api_url) continue;
     for (const [key, value] of Object.entries(cfg)) {
       if (key.endsWith('_set')) continue;
       // Never carry over the active-provider flag (or any boolean): doing so

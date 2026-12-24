@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AuthRequiredError,
+  cancelConductor,
   getAuthStatus,
   getReadiness,
   getStatus,
@@ -20,6 +21,7 @@ import {
   loadClientMcpSettings,
   loadClientResearchSettings,
   clientCredentialsReady,
+  dropDisallowedBaseUrl,
   forceOpenAlexOnlyMcp,
 } from './utils/clientCredentials.js';
 import {
@@ -238,7 +240,9 @@ export default function App() {
       if (data?.client_credentials_only) {
         // Alpha build only supports OpenAlex; drop any stale arXiv/S2 selection
         // so the info panel and run request match the locked-down UI.
-        if (forceOpenAlexOnlyMcp() && !cancelled) {
+        const databaseChanged = forceOpenAlexOnlyMcp();
+        const llmChanged = dropDisallowedBaseUrl(data.llm_base_url_allowlist || []);
+        if ((databaseChanged || llmChanged) && !cancelled) {
           setCredentialsRevision((value) => value + 1);
         }
         // Research prefs stay on-device only — do not push to shared server disk.
@@ -715,6 +719,10 @@ export default function App() {
     resetGateNotificationDedup();
     gateSyncedRef.current = new Set();
     clearPersistedSession();
+    const ownerToken = getActiveOwnerToken();
+    if (sessionId && ownerToken && !tutorialActive) {
+      cancelConductor(sessionId, ownerToken);
+    }
     setActiveOwnerToken('');
     userThreadIdRef.current = '';
     setSaveThreadId('');
@@ -1162,6 +1170,7 @@ export default function App() {
             onClose={() => setSettingsOpen(false)}
             onSaved={refreshAfterSettingsSaved}
             clientCredentialsOnly={clientCredentialsOnly}
+            baseUrlAllowlist={readiness?.llm_base_url_allowlist || []}
           />
           <McpSettingsDialog
             open={mcpSettingsOpen}

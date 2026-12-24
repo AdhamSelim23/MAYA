@@ -11,6 +11,7 @@ import {
   loadClientResearchSettings,
   saveClientLlmSettings,
   saveClientResearchSettings,
+  storedKeyForBaseUrl,
 } from '../utils/clientCredentials.js';
 import {
   ensureNotificationPermission,
@@ -19,7 +20,13 @@ import {
   setNotificationsPref,
 } from '../utils/browserNotifications.js';
 
-export default function SettingsDrawer({ open, onClose, onSaved, clientCredentialsOnly = false }) {
+export default function SettingsDrawer({
+  open,
+  onClose,
+  onSaved,
+  clientCredentialsOnly = false,
+  baseUrlAllowlist = [],
+}) {
   const [notifyPref, setNotifyPref] = useState(notificationsPrefEnabled());
   const [notifyPermission, setNotifyPermission] = useState(notificationSupport());
   const [llmForm, setLlmForm] = useState({ model: '', base_url: '', api_key: '' });
@@ -86,6 +93,8 @@ export default function SettingsDrawer({ open, onClose, onSaved, clientCredentia
       .finally(() => setResearchLoading(false));
   }, [open, clientCredentialsOnly]);
 
+  const baseUrlLocked = clientCredentialsOnly && baseUrlAllowlist.length === 0;
+
   async function handleEnableNotifications() {
     setNotificationsPref(true);
     setNotifyPref(true);
@@ -104,13 +113,14 @@ export default function SettingsDrawer({ open, onClose, onSaved, clientCredentia
     setLlmError('');
     setLlmMessage('');
     try {
+      const baseUrl = llmForm.base_url.trim();
+      const apiKeyForStorage = llmForm.api_key.trim() || storedKeyForBaseUrl(baseUrl);
       const saved = await saveLlmSettings({
         version: 1,
         model: llmForm.model.trim(),
-        base_url: llmForm.base_url.trim(),
-        api_key: llmForm.api_key.trim(),
+        base_url: baseUrl,
+        api_key: clientCredentialsOnly ? apiKeyForStorage : llmForm.api_key.trim(),
       });
-      const apiKeyForStorage = llmForm.api_key.trim() || loadClientLlmSettings()?.api_key || '';
       saveClientLlmSettings({
         version: 1,
         model: saved.model || llmForm.model.trim(),
@@ -176,8 +186,9 @@ export default function SettingsDrawer({ open, onClose, onSaved, clientCredentia
         <section className="settings-notify">
           <h3>Language model</h3>
           <p className="hint">
-            OpenAI-compatible chat API used by Conductor and research agents. Set the model name and
-            either a base URL or API key (some setups use one, some both).
+            {baseUrlLocked
+              ? 'OpenAI model used by Conductor and research agents. Set the model name and your own API key.'
+              : 'OpenAI-compatible chat API used by Conductor and research agents. Set the model name and either a base URL or API key (some setups use one, some both).'}
             {clientCredentialsOnly
               ? ' Saving runs a live connection test — that is what marks the model ready.'
               : ' Saving runs a live connection test before settings are applied.'}{' '}
@@ -200,17 +211,33 @@ export default function SettingsDrawer({ open, onClose, onSaved, clientCredentia
                   required
                 />
               </div>
-              <div className="mcp-field">
-                <label htmlFor="llm-base-url">Base URL</label>
-                <input
-                  id="llm-base-url"
-                  type="text"
-                  value={llmForm.base_url}
-                  onChange={(e) => setLlmForm((prev) => ({ ...prev, base_url: e.target.value }))}
-                  placeholder="https://api.openai.com/v1 (optional)"
-                  autoComplete="off"
-                />
-              </div>
+              {baseUrlLocked ? null : (
+                <div className="mcp-field">
+                  <label htmlFor="llm-base-url">Base URL</label>
+                  <input
+                    id="llm-base-url"
+                    type="text"
+                    list={clientCredentialsOnly ? 'llm-base-url-options' : undefined}
+                    value={llmForm.base_url}
+                    onChange={(e) => setLlmForm((prev) => ({ ...prev, base_url: e.target.value }))}
+                    placeholder="https://api.openai.com/v1 (optional)"
+                    autoComplete="off"
+                  />
+                  {clientCredentialsOnly ? (
+                    <>
+                      <datalist id="llm-base-url-options">
+                        {baseUrlAllowlist.map((url) => (
+                          <option key={url} value={url} />
+                        ))}
+                      </datalist>
+                      <span className="hint">
+                        This site accepts: {baseUrlAllowlist.join(', ')} — or leave it empty for
+                        OpenAI.
+                      </span>
+                    </>
+                  ) : null}
+                </div>
+              )}
               <div className="mcp-field">
                 <label htmlFor="llm-api-key">API key</label>
                 <input
@@ -221,7 +248,9 @@ export default function SettingsDrawer({ open, onClose, onSaved, clientCredentia
                   placeholder={
                     llmKeySet
                       ? '(unchanged — enter new value to replace)'
-                      : 'sk-… — optional if base URL handles auth'
+                      : baseUrlLocked
+                        ? 'sk-…'
+                        : 'sk-… — optional if base URL handles auth'
                   }
                   autoComplete="off"
                 />

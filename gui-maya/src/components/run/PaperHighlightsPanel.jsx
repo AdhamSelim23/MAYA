@@ -21,10 +21,11 @@ function dedupePaperViews(paperViews) {
   return [...byId.values()];
 }
 
-function canDownloadPdf(paper) {
+function canDownloadPdf(paper, uploadsAvailable) {
   if (!paper) return false;
   if (paper.fulltext_access === 'upload_missing') return false;
-  if (paper.fulltext_access === 'user_upload') return true;
+  // The server deletes uploaded PDFs when the run finishes.
+  if (paper.fulltext_access === 'user_upload') return uploadsAvailable;
   if (paper.fulltext_access && paper.fulltext_access !== 'full_pdf') return false;
   return Boolean(paper.pdf_url);
 }
@@ -34,6 +35,7 @@ export default function PaperHighlightsPanel({
   paperViews,
   activeSource,
   tutorialMode = false,
+  uploadsAvailable = false,
 }) {
   const views = useMemo(() => dedupePaperViews(paperViews), [paperViews]);
   const [selectedId, setSelectedId] = useState(views[0]?.candidate_id || '');
@@ -53,7 +55,7 @@ export default function PaperHighlightsPanel({
     );
   }
 
-  const pdfAvailable = !tutorialMode && sessionId && canDownloadPdf(selected);
+  const pdfAvailable = !tutorialMode && sessionId && canDownloadPdf(selected, uploadsAvailable);
   const highlights = selected?.highlights || [];
 
   async function handlePdfDownload() {
@@ -130,6 +132,10 @@ export default function PaperHighlightsPanel({
               >
                 {pdfBusy ? 'Preparing PDF…' : 'Download highlighted PDF'}
               </button>
+            ) : selected?.fulltext_access === 'user_upload' && !tutorialMode ? (
+              <p className="maya-hint maya-paper-pdf-unavailable">
+                Your uploaded PDF was deleted from the server when the run finished.
+              </p>
             ) : selected?.fulltext_access === 'abstract_only' ? (
               <p className="maya-hint maya-paper-pdf-unavailable">
                 No open-access PDF is available for download (analysis used the abstract only).

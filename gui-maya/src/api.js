@@ -2,7 +2,7 @@
  * Conductor hub API (proxied to port 8002 in dev).
  */
 
-import { clientCredentialsForRequest } from './utils/clientCredentials.js';
+import { clientCredentialsForRequest, paperSourceHeaders } from './utils/clientCredentials.js';
 
 const API = '/api';
 
@@ -132,17 +132,23 @@ export function getThreadMemoryStatus(threadId) {
   return request(`/conductor/memory/thread/${encodeURIComponent(id)}`);
 }
 
-export function paperPdfUrl(sessionId, candidateId) {
-  const base = `${API}/conductor/${encodeURIComponent(sessionId)}/papers/${encodeURIComponent(candidateId)}/pdf`;
-  if (!activeOwnerToken) return base;
-  return `${base}?owner_token=${encodeURIComponent(activeOwnerToken)}`;
+/** Stop a run and delete its data from the server. Best effort: it expires anyway. */
+export function cancelConductor(sessionId, ownerToken) {
+  return request(`/conductor/${encodeURIComponent(sessionId)}/cancel`, {
+    method: 'POST',
+    body: '{}',
+    headers: { 'X-Maya-Owner-Token': ownerToken },
+  }).catch(() => null);
 }
 
-export async function downloadPaperPdf(sessionId, candidateId, title = '') {
-  const url = paperPdfUrl(sessionId, candidateId);
-  const response = await fetch(url, {
+/**
+ * Download a PDF through fetch rather than a plain link, so the owner token travels in
+ * a header and never ends up in browser history or server logs.
+ */
+async function downloadPdf(path, fallbackName, extraHeaders = {}) {
+  const response = await fetch(`${API}${path}`, {
     credentials: 'same-origin',
-    headers: { ...ownerHeaders() },
+    headers: { ...ownerHeaders(), ...extraHeaders },
   });
   if (response.status === 401) {
     throw new AuthRequiredError('Authentication required');
@@ -158,29 +164,37 @@ export async function downloadPaperPdf(sessionId, candidateId, title = '') {
   }
   const blob = await response.blob();
   const disposition = response.headers.get('content-disposition') || '';
-  let filename = `${(title || candidateId).replace(/[^\w.-]+/g, '_')}.pdf`;
   const match = /filename="?([^"]+)"?/i.exec(disposition);
-  if (match?.[1]) {
-    filename = match[1];
-  }
   const objectUrl = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = objectUrl;
-  anchor.download = filename;
+  anchor.download = match?.[1] || fallbackName;
+  document.body.appendChild(anchor);
   anchor.click();
-  URL.revokeObjectURL(objectUrl);
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
 }
 
-export function runReportPdfUrl(sessionId) {
-  const base = `${API}/conductor/${encodeURIComponent(sessionId)}/run-report.pdf`;
-  if (!activeOwnerToken) return base;
-  return `${base}?owner_token=${encodeURIComponent(activeOwnerToken)}`;
+export function downloadPaperPdf(sessionId, candidateId, title = '') {
+  return downloadPdf(
+    `/conductor/${encodeURIComponent(sessionId)}/papers/${encodeURIComponent(candidateId)}/pdf`,
+    `${(title || candidateId).replace(/[^\w.-]+/g, '_')}.pdf`,
+    paperSourceHeaders()
+  );
 }
 
-export function tokenUsagePdfUrl(sessionId) {
-  const base = `${API}/conductor/${encodeURIComponent(sessionId)}/token-usage.pdf`;
-  if (!activeOwnerToken) return base;
-  return `${base}?owner_token=${encodeURIComponent(activeOwnerToken)}`;
+export function downloadRunReportPdf(sessionId) {
+  return downloadPdf(
+    `/conductor/${encodeURIComponent(sessionId)}/run-report.pdf`,
+    'maya-run-report.pdf'
+  );
+}
+
+export function downloadTokenUsagePdf(sessionId) {
+  return downloadPdf(
+    `/conductor/${encodeURIComponent(sessionId)}/token-usage.pdf`,
+    'maya-token-usage.pdf'
+  );
 }
 
 export function getReadiness() {

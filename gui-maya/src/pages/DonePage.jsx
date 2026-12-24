@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { getThreadMemoryStatus, runReportPdfUrl, tokenUsagePdfUrl } from '../api.js';
+import { downloadRunReportPdf, downloadTokenUsagePdf, getThreadMemoryStatus } from '../api.js';
 import ContentPanel from '../components/layout/ContentPanel.jsx';
 import ContinueButton from '../components/ui/ContinueButton.jsx';
 import { HeaderBrand } from '../components/layout/SessionMeta.jsx';
@@ -44,6 +44,20 @@ export default function DonePage({
     tutorialTab || (inProgress && resultsReport?.ranked_papers?.length ? 'results' : 'summary')
   );
   const [threadUsedWarning, setThreadUsedWarning] = useState('');
+  const [downloadBusy, setDownloadBusy] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
+
+  async function handleDownload(download) {
+    setDownloadError('');
+    setDownloadBusy(true);
+    try {
+      await download(sessionId);
+    } catch (err) {
+      setDownloadError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setDownloadBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (tutorialTab) setTab(tutorialTab);
@@ -124,9 +138,7 @@ export default function DonePage({
       resultsReport?.draft_markdown)
   );
 
-  const reportPdfHref = canDownloadReport ? runReportPdfUrl(sessionId) : null;
   const canDownloadTokenUsage = Boolean(!tutorialMode && sessionId && !inProgress);
-  const tokenUsagePdfHref = canDownloadTokenUsage ? tokenUsagePdfUrl(sessionId) : null;
 
   return (
     <div className="maya-screen">
@@ -271,6 +283,7 @@ export default function DonePage({
                     paperViews={resultsReport?.paper_views}
                     activeSource={database}
                     tutorialMode={tutorialMode}
+                    uploadsAvailable={inProgress || memorySavePending}
                   />
                 </div>
               )}
@@ -320,23 +333,26 @@ export default function DonePage({
             </p>
           </div>
           <div className="maya-done-footer-actions" data-tutorial="done-new-run">
-            {reportPdfHref ? (
-              <a
+            {downloadError ? <p className="maya-error">{downloadError}</p> : null}
+            {canDownloadReport ? (
+              <button
+                type="button"
                 className="maya-continue-btn maya-download-report-link"
-                href={reportPdfHref}
-                download
+                onClick={() => handleDownload(downloadRunReportPdf)}
+                disabled={downloadBusy}
               >
                 Download run report (PDF)
-              </a>
+              </button>
             ) : null}
-            {tokenUsagePdfHref ? (
-              <a
+            {canDownloadTokenUsage ? (
+              <button
+                type="button"
                 className="maya-continue-btn maya-download-report-link"
-                href={tokenUsagePdfHref}
-                download
+                onClick={() => handleDownload(downloadTokenUsagePdf)}
+                disabled={downloadBusy}
               >
                 Download token usage (PDF)
-              </a>
+              </button>
             ) : null}
             {showMemorySave ? (
               <ContinueButton disabled={saveDisabled} onClick={onSaveMemory}>

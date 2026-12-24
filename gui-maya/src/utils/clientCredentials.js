@@ -114,6 +114,47 @@ export function forceOpenAlexOnlyMcp() {
   return changed;
 }
 
+/**
+ * Drop a stored base URL that this public site does not accept.
+ *
+ * The API key goes with it: it was meant for that address, not for the default one.
+ */
+export function dropDisallowedBaseUrl(allowlist = []) {
+  const stored = loadClientLlmSettings();
+  if (!stored?.base_url || allowlist.some((url) => sameBaseUrl(url, stored.base_url))) {
+    return false;
+  }
+  saveClientLlmSettings({ ...stored, base_url: '', api_key: '', connection_verified: false });
+  return true;
+}
+
+export function sameBaseUrl(a, b) {
+  const clean = (value) =>
+    String(value || '')
+      .trim()
+      .replace(/\/+$/, '');
+  return clean(a) === clean(b);
+}
+
+/** The stored key, but only for the base URL it was saved with. */
+export function storedKeyForBaseUrl(baseUrl) {
+  const stored = loadClientLlmSettings();
+  return stored && sameBaseUrl(stored.base_url, baseUrl) ? stored.api_key : '';
+}
+
+/** Lets the server find a paper's PDF with the visitor's own accounts (public mode). */
+export function paperSourceHeaders() {
+  const mcp = loadClientMcpSettings();
+  const headers = {};
+  const key = String(mcp?.providers?.openalex?.api_key || '').trim();
+  if (key) headers['X-Maya-OpenAlex-Key'] = key;
+  if (mcp?.unpaywall_email) headers['X-Maya-Unpaywall-Email'] = mcp.unpaywall_email;
+  // Header values must be printable ASCII, or fetch() throws.
+  return Object.fromEntries(
+    Object.entries(headers).filter(([, value]) => /^[\x20-\x7e]+$/.test(value))
+  );
+}
+
 export function clearClientCredentials() {
   if (typeof window === 'undefined') return;
   localStorage.removeItem(LLM_KEY);

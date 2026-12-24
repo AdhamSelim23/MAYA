@@ -83,10 +83,12 @@ export default function MainPage({
               <div className="maya-thread-pill">
                 <input
                   type="text"
-                  value={threadId}
+                  value={clientCredentialsOnly ? '' : threadId}
                   onChange={(e) => onThreadChange(e.target.value)}
-                  placeholder="Thread id (optional)"
-                  disabled={busy}
+                  placeholder={
+                    clientCredentialsOnly ? 'Thread id: automatic' : 'Thread id (optional)'
+                  }
+                  disabled={busy || clientCredentialsOnly}
                 />
               </div>
               <label
