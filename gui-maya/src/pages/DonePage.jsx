@@ -27,6 +27,7 @@ export default function DonePage({
   display,
   inProgress = false,
   memorySavePending = false,
+  uploadsAvailable = false,
   memorySaved = false,
   memoryEnabled = true,
   saveBusy = false,
@@ -283,7 +284,7 @@ export default function DonePage({
                     paperViews={resultsReport?.paper_views}
                     activeSource={database}
                     tutorialMode={tutorialMode}
-                    uploadsAvailable={inProgress || memorySavePending}
+                    uploadsAvailable={inProgress || memorySavePending || uploadsAvailable}
                   />
                 </div>
               )}

@@ -1,8 +1,8 @@
 """
 Per-session storage for user-uploaded PDFs at G3.
 
-Files live only as long as the run that uses them: they are removed when it ends
-or expires, and anything left behind by a crash is wiped at startup.
+Public mode removes files when their run ends; local mode keeps them until the
+results expire. Anything left behind is wiped at startup.
 """
 
 from __future__ import annotations

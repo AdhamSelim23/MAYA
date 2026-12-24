@@ -165,3 +165,29 @@ jobs:
           if docker run --rm maya:ci; then echo "started without an access code"; exit 1; fi
           docker logs maya-ci 2>&1 | tail -n 50
           docker rm -f maya-ci
+
+      - name: Run it as a local user would (docker compose)
+        env:
+          MAYA_PORT: "8003"
+        run: |
+          wait_ready() {
+            for i in $(seq 1 60); do
+              if curl -sf http://127.0.0.1:8003/api/health >/dev/null; then return 0; fi
+              sleep 1
+            done
+            docker compose logs
+            return 1
+          }
+          docker compose up -d --build
+          wait_ready
+          curl -sf http://127.0.0.1:8003/api/conductor/readiness \
+            | grep -q '"client_credentials_only":false'
+          # Published on loopback only.
+          test "$(docker compose port maya 8002)" = "127.0.0.1:8003"
+          # Data survives removing and recreating the container.
+          docker compose exec -T maya sh -c 'echo kept > data/ci-marker'
+          docker compose down
+          docker compose up -d
+          wait_ready
+          docker compose exec -T maya cat data/ci-marker | grep -q kept
+          docker compose down -v

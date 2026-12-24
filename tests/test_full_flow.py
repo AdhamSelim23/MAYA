@@ -151,6 +151,7 @@ def test_public_run(client, fake_world, monkeypatch, caplog) -> None:
     assert FAKE_KEY_A not in json.dumps(data) + caplog.text + str(dict(os.environ))
     assert not list(user_upload_store._UPLOAD_ROOT.glob("*"))
     gone = client.get(f"/api/conductor/{sid}/papers/{flow['mine']}/pdf", headers=headers)
+    assert data["uploads_available"] is False
     assert gone.status_code == 400 and "deleted" in gone.json()["detail"]
     assert not sessions._ACTIVE_JOBS and sid not in sessions._SESSIONS
 
@@ -163,12 +164,13 @@ def test_local_run_saves_to_memory(client, fake_world, monkeypatch, tmp_path) ->
     sid, headers, flow = _run(client, public=False)
     data = flow["wait"]("g_confirm")
     _check_results(client, sid, headers, data, flow["mine"])
-    # Until the run is confirmed the upload can still be downloaded.
-    pdf = client.get(f"/api/conductor/{sid}/papers/{flow['mine']}/pdf", headers=headers)
-    assert pdf.status_code == 200
+    upload_url = f"/api/conductor/{sid}/papers/{flow['mine']}/pdf"
+    assert client.get(upload_url, headers=headers).status_code == 200
 
     flow["resume"]({"confirmed": True, "storage_mode": "compact", "thread_id": "my-thread"})
     done = flow["wait"]("done")
     assert done["session_id"] == sid and done["thread_id"] == "my-thread"
+    # The user's own computer: the upload stays available with the results.
+    assert client.get(upload_url, headers=headers).status_code == 200
     status = client.get("/api/conductor/memory/thread/my-thread").json()
     assert status["used_before"] is True

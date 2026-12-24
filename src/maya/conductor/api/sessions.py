@@ -16,6 +16,7 @@ import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from maya import config
@@ -295,7 +296,7 @@ def _register_session(session: ConductorSession) -> None:
         _claim_run_slot(session)
         if existing is not None:
             _discard(existing)
-        _COMPLETED.pop(session.session_id, None)
+        _forget_result(session.session_id)
         _SESSIONS[session.session_id] = session
 
 
@@ -317,6 +318,15 @@ def _drop_uploads(session: ConductorSession) -> None:
     with session._lock:
         session.user_uploads.clear()
     delete_session_uploads(session.session_id)
+
+
+def _forget_result(session_id: str) -> None:
+    """Drop a finished run's results and any uploads kept with them."""
+
+    with _REGISTRY_LOCK:
+        cached = _COMPLETED.pop(session_id, None)
+        if cached and cached.get("_uploads"):
+            delete_session_uploads(session_id)
 
 
 def _discard(session: ConductorSession) -> None:
@@ -343,8 +353,7 @@ def cancel_conductor(session_id: str, *, owner_token: str | None = None) -> None
     session = _SESSIONS.get(session_id)
     if session is not None:
         _discard(session)
-    with _REGISTRY_LOCK:
-        _COMPLETED.pop(session_id, None)
+    _forget_result(session_id)
 
 
 def sweep_sessions(now: float | None = None) -> None:
@@ -361,7 +370,7 @@ def sweep_sessions(now: float | None = None) -> None:
         ]
         for sid, cached in list(_COMPLETED.items()):
             if current - cached["_last_seen"] > ttl or current - cached["_finished_at"] > max_age:
-                del _COMPLETED[sid]
+                _forget_result(sid)
     for session in expired:
         _discard(session)
 
@@ -628,6 +637,15 @@ def _paper_view_entry(
     return None
 
 
+def _upload_files(session: ConductorSession) -> dict[str, tuple[str, Path]]:
+    """Title and file of each uploaded PDF, by candidate id."""
+
+    return {
+        cid: (stored.scored_paper["candidate"].get("title") or cid, stored.pdf_path)
+        for cid, stored in session.user_uploads.items()
+    }
+
+
 def get_paper_pdf(
     session_id: str,
     candidate_id: str,
@@ -646,10 +664,13 @@ def get_paper_pdf(
     session = _SESSIONS.get(session_id)
     if session is not None:
         with session._lock:
-            stored = session.user_uploads.get(candidate_id)
-        if stored is not None and stored.pdf_path.is_file():
-            title = stored.scored_paper["candidate"].get("title") or candidate_id
-            return stored.pdf_path.read_bytes(), f"{safe_pdf_filename(title, candidate_id)}.pdf"
+            uploads = _upload_files(session)
+    else:
+        uploads = (_COMPLETED.get(session_id) or {}).get("_uploads") or {}
+    if candidate_id in uploads:
+        title, path = uploads[candidate_id]
+        if path.is_file():
+            return path.read_bytes(), f"{safe_pdf_filename(title, candidate_id)}.pdf"
 
     results = _results_report_for_session(session_id)
     if results is None:
@@ -663,7 +684,7 @@ def get_paper_pdf(
         raise PublicError("Paper not found in this run.")
 
     if view.get("source_db") == "user_upload":
-        raise PublicError("Uploaded PDFs are deleted when the run finishes.")
+        raise PublicError("This uploaded PDF was deleted from the server.")
 
     candidate: PaperCandidate = {
         "candidate_id": candidate_id,
@@ -851,7 +872,7 @@ def get_status(session_id: str, *, owner_token: str | None = None) -> dict[str, 
         return _format_response(session, include_full_artifacts=True)
     cached = _COMPLETED.get(session_id)
     if cached is not None:
-        hidden = {"owner_token", "_finished_at", "_last_seen"}
+        hidden = {"owner_token", "_finished_at", "_last_seen", "_uploads"}
         out = {key: value for key, value in cached.items() if key not in hidden}
         out["job_running"] = False
         return out
@@ -937,9 +958,16 @@ def _finish_job(session: ConductorSession, state: ConductorState, error: str | N
     """Record how a job ended and free what it no longer needs."""
 
     sid = session.session_id
-    ended = state.get("phase") in ("done", "failed")
+    phase = state.get("phase")
+    # On the user's own computer uploads stay available for as long as the results.
+    keep_uploads = phase == "done" and not config.client_credentials_only()
+    kept: dict[str, tuple[str, Path]] = {}
     try:
-        if ended or session.cancelled:
+        if keep_uploads and not session.cancelled:
+            with session._lock:
+                kept = _upload_files(session)
+            release_run(sid)
+        elif phase in ("done", "failed") or session.cancelled:
             _drop_uploads(session)
             release_run(sid)
         with session._lock:
@@ -951,11 +979,16 @@ def _finish_job(session: ConductorSession, state: ConductorState, error: str | N
                 session.client_llm_settings = None
                 session.client_mcp_settings = None
                 session.client_research_settings = None
-        if state.get("phase") == "done":
+        if phase == "done":
             completed = _format_response(session, include_full_artifacts=True)
             now = time.monotonic()
             completed.update(
-                owner_token=session.owner_token, job_running=False, _finished_at=now, _last_seen=now
+                owner_token=session.owner_token,
+                job_running=False,
+                uploads_available=bool(kept),
+                _uploads=kept,
+                _finished_at=now,
+                _last_seen=now,
             )
             with _REGISTRY_LOCK:
                 if not session.cancelled:

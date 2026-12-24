@@ -1089,6 +1089,7 @@ export default function App() {
           resultsReport={display?.results_report}
           tokenUsage={display?.token_usage}
           memorySavePending={step === 'g_confirm'}
+          uploadsAvailable={Boolean(display?.uploads_available)}
           memoryEnabled={readiness?.memory_enabled !== false}
           memorySaved={Boolean(display?.run_summary?.memory_stored)}
           saveBusy={busy}

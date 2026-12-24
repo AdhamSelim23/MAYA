@@ -4,7 +4,7 @@ All notable changes to this MAYA publish bundle are documented here.
 
 ## [Unreleased]
 
-Security hardening for public hosting.
+Security hardening, and easier use on your own computer.
 
 ### Action needed when upgrading
 
@@ -29,13 +29,17 @@ Security hardening for public hosting.
 
 - Expiry of idle sessions, limits on concurrent runs and open sessions, and deletion of uploads when a run ends, expires or is cancelled. Cancelling in the UI now stops the run on the server.
 - Limits on PDF pages, extracted text and uploads per run; a limit on wrong access codes across all addresses; allowed host names (`MAYA_ALLOWED_HOSTS`).
+- `docker compose up --build` runs MAYA in local mode on your own computer, with settings and saved runs kept in a volume.
+- `MAYA_PAPERS_USE_PROXY=1` sends paper searches and downloads through your proxy (local mode only).
 - `SECURITY.md`, `.dockerignore`, a non-root container, and gitleaks, pip-audit and npm audit in CI.
 
 ### Changed
 
 - Downloads send the owner token in a header; it is no longer accepted in URLs.
 - Public mode searches OpenAlex only, enforced on the server, and hides API docs, the MCP probe and the memory lookup.
-- An uploaded PDF can not be downloaded again once its run has finished.
+- In public mode, an uploaded PDF can not be downloaded again once its run has finished. In local mode it stays available until the results expire.
+- Paper searches and downloads ignore `HTTP_PROXY`/`HTTPS_PROXY` unless `MAYA_PAPERS_USE_PROXY=1` is set.
+- The README covers running MAYA yourself first; hosting has its own section.
 - vite 5 → 6 (build tool only), which clears the remaining npm audit findings.
 
 ## [0.2.0] — 2026-09-06

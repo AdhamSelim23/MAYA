@@ -6,6 +6,10 @@ is trusted. ``GuardedTransport`` resolves the host itself, refuses any address
 that is not publicly routable, and connects to the exact address it checked. It
 runs for every request including each redirect hop, so neither a redirect nor a
 DNS answer that changes between check and connect can reach an internal host.
+
+``MAYA_PAPERS_USE_PROXY=1`` (local mode only) sends requests through the user's
+HTTP proxy instead. The proxy then resolves names itself, so the address can be
+checked but not pinned.
 """
 
 from __future__ import annotations
@@ -13,12 +17,14 @@ from __future__ import annotations
 import functools
 import ipaddress
 import logging
+import os
 import re
 import socket
 import ssl
 import time
 from dataclasses import dataclass
 from urllib.parse import urlsplit
+from urllib.request import getproxies, proxy_bypass
 
 import httpx
 
@@ -26,6 +32,7 @@ logger = logging.getLogger("maya_papers_mcp.http")
 
 MAX_REDIRECTS = 5
 DEFAULT_DOWNLOAD_DEADLINE_SEC = 180.0
+PROXY_ENV = "MAYA_PAPERS_USE_PROXY"
 
 _ALLOWED_SCHEMES = frozenset({"http", "https"})
 _NAT64 = ipaddress.ip_network("64:ff9b::/96")
@@ -151,11 +158,83 @@ class GuardedTransport(httpx.BaseTransport):
         self._inner.close()
 
 
+# Names that only mean something inside a network; a proxy might know them.
+_INTERNAL_SUFFIXES = frozenset(
+    {"localhost", "local", "internal", "intranet", "private", "corp", "home", "lan", "arpa"}
+)
+
+
+def _check_proxied_host(host: str, port: int) -> None:
+    """
+    Refuse internal destinations before handing a request to a proxy.
+
+    Behind a proxy, public names often do not resolve locally. That alone is no
+    reason to refuse, unless the name itself looks internal or like an address.
+    """
+
+    try:
+        resolve_public_addresses(host, port)
+        return
+    except httpx.ConnectError:
+        pass
+    labels = host.rstrip(".").lower().split(".")
+    if (
+        len(labels) < 2
+        or ":" in host
+        or labels[-1] in _INTERNAL_SUFFIXES
+        or not labels[-1][:1].isalpha()
+    ):
+        raise UnsafeUrlError("link points to an address that is not allowed")
+
+
+def proxy_enabled() -> bool:
+    return (os.environ.get(PROXY_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _proxy_for(url: httpx.URL) -> httpx.Proxy | None:
+    """The configured proxy for ``url``, or ``None`` to connect directly."""
+
+    proxies = getproxies()
+    address = proxies.get(url.scheme) or proxies.get("all")
+    if not address or proxy_bypass(url.host):
+        return None
+    if "://" not in address:
+        address = f"http://{address}"
+    if urlsplit(address).scheme not in _ALLOWED_SCHEMES:
+        raise httpx.ProxyError("only http and https proxies are supported")
+    return httpx.Proxy(address)
+
+
+class ProxyTransport(httpx.BaseTransport):
+    """Send requests through the user's proxy; excluded hosts stay guarded and direct."""
+
+    def __init__(self) -> None:
+        self._direct = GuardedTransport()
+        self._proxied: dict[str, httpx.HTTPTransport] = {}
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        url = request.url
+        _check_url_shape(url)
+        proxy = _proxy_for(url)
+        if proxy is None:
+            return self._direct.handle_request(request)
+        _check_proxied_host(url.host, url.port or _default_port(url))
+        if url.scheme not in self._proxied:
+            self._proxied[url.scheme] = httpx.HTTPTransport(verify=_ssl_context(), proxy=proxy)
+        return self._proxied[url.scheme].handle_request(request)
+
+    def close(self) -> None:
+        self._direct.close()
+        for transport in self._proxied.values():
+            transport.close()
+
+
 def safe_client(**kwargs) -> httpx.Client:
     """An ``httpx.Client`` whose every request, redirects included, is guarded."""
 
     kwargs.setdefault("max_redirects", MAX_REDIRECTS)
-    return httpx.Client(transport=GuardedTransport(), **kwargs)
+    transport = ProxyTransport() if proxy_enabled() else GuardedTransport()
+    return httpx.Client(transport=transport, **kwargs)
 
 
 @dataclass(frozen=True)
@@ -260,6 +339,8 @@ def describe_error(exc: BaseException) -> str:
         return "HTTP 429 Too Many Requests" if code == 429 else f"HTTP {code}"
     if isinstance(exc, httpx.TimeoutException):
         return "request timeout"
+    if isinstance(exc, httpx.ProxyError):
+        return "proxy error"
     if isinstance(exc, httpx.ConnectError):
         return "connection failed"
     if isinstance(exc, httpx.HTTPError):

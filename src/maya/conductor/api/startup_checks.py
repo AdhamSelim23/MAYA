@@ -111,8 +111,15 @@ def check_startup_config(argv: list[str] | None = None) -> None:
 
 
 def scrub_server_secrets() -> None:
-    """Public mode: drop provider and LLM credentials from the environment."""
+    """
+    Public mode: drop provider and LLM credentials from the environment.
 
+    Also the proxy option: a proxy resolves names itself, which would weaken the
+    check that keeps visitors' links away from internal addresses.
+    """
+
+    if os.environ.pop("MAYA_PAPERS_USE_PROXY", None):
+        logger.warning("MAYA_PAPERS_USE_PROXY is ignored in public mode")
     for name in _SERVER_SECRET_ENV:
         os.environ.pop(name, None)
     os.environ["MAYA_PAPERS_NO_DOTENV"] = "1"

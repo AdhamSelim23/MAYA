@@ -1,0 +1,38 @@
+# Run MAYA on your own computer with Docker:  docker compose up --build
+# Then open http://localhost:8002. This is local mode: one user, keys saved in the volume.
+# To host MAYA for other people, see "Hosting MAYA for others" in README.md instead.
+name: maya
+
+services:
+  maya:
+    build: .
+    image: maya:local
+    restart: unless-stopped
+    ports:
+      # Keep 127.0.0.1: without it, everyone on your network could use your saved keys.
+      - "127.0.0.1:${MAYA_PORT:-8002}:8002"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      MAYA_MEMORY_ENABLED: "1"
+      # The server listens on all addresses inside the container, which would normally
+      # require an access code. The port above is what limits it to this computer.
+      MAYA_ALLOW_INSECURE_OPEN_ACCESS: "1"
+      MAYA_MCP_COMMAND: python -m maya_papers_mcp
+      PORT: "8002"
+      # The image is tuned for 512 MB servers; use MAYA's normal limits here.
+      MAYA_RESEARCHER_FULLTEXT_UNLIMITED: "1"
+      MAYA_FULLTEXT_BODY_MAX_CHARS: "120000"
+      MAYA_MAX_ANALYSIS_TASKS: "10"
+      MAYA_MAX_PAPERS_TO_ANALYZE: "12"
+      MAYA_GRADER_WORKERS: "6"
+      MAYA_SCORER_WORKERS: "6"
+    extra_hosts:
+      # Reach a model server on this computer, for example Ollama.
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - maya-data:/app/data
+
+volumes:
+  maya-data:

@@ -24,7 +24,7 @@ function dedupePaperViews(paperViews) {
 function canDownloadPdf(paper, uploadsAvailable) {
   if (!paper) return false;
   if (paper.fulltext_access === 'upload_missing') return false;
-  // The server deletes uploaded PDFs when the run finishes.
+  // A shared server deletes uploaded PDFs when the run finishes.
   if (paper.fulltext_access === 'user_upload') return uploadsAvailable;
   if (paper.fulltext_access && paper.fulltext_access !== 'full_pdf') return false;
   return Boolean(paper.pdf_url);
@@ -134,7 +134,7 @@ export default function PaperHighlightsPanel({
               </button>
             ) : selected?.fulltext_access === 'user_upload' && !tutorialMode ? (
               <p className="maya-hint maya-paper-pdf-unavailable">
-                Your uploaded PDF was deleted from the server when the run finished.
+                Your uploaded PDF is no longer on the server.
               </p>
             ) : selected?.fulltext_access === 'abstract_only' ? (
               <p className="maya-hint maya-paper-pdf-unavailable">

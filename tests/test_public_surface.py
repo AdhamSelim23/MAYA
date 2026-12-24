@@ -149,8 +149,10 @@ def test_public_startup_removes_server_credentials(monkeypatch) -> None:
     from maya.conductor.api.server import app
 
     monkeypatch.setenv("OPENAI_API_KEY", "sk-fake-server-000000")
+    monkeypatch.setenv("MAYA_PAPERS_USE_PROXY", "1")
     with TestClient(app):
         assert "OPENAI_API_KEY" not in os.environ
+        assert "MAYA_PAPERS_USE_PROXY" not in os.environ
 
 
 @pytest.mark.parametrize(

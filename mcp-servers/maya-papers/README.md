@@ -40,7 +40,7 @@ PDF_MAX_MB=25
 
 ## Limitations
 
-- Every request goes through `safe_http.py`: only http(s), only public addresses (checked again on each redirect), with size and time limits. `HTTP_PROXY`/`HTTPS_PROXY` are not used, and API mirrors on private addresses are refused.
+- Every request goes through `safe_http.py`: only http(s), only public addresses (checked again on each redirect), with size and time limits. `HTTP_PROXY`/`HTTPS_PROXY` are used only with `MAYA_PAPERS_USE_PROXY=1`, and API mirrors on private addresses are refused.
 - Unpaywall requires a **valid DOI** for publisher OA PDFs.
 - Parallel Maya search tasks (`MAYA_MAX_SEARCH_TASKS` up to 6) share one MCP process and run one at a time; arXiv recommends ≥3s between requests — use `ARXIV_MIN_INTERVAL_SEC` and consider lowering `MAYA_MAX_SEARCH_TASKS` to 2–3.
 - PDF text extraction quality varies; some papers may fail full-text fetch.

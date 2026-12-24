@@ -209,6 +209,49 @@ def test_uploads_are_deleted_when_the_run_ends(client, monkeypatch, phase: str) 
     assert _files() == []
 
 
+def _finish_local_run(client, monkeypatch) -> str:
+    monkeypatch.setenv("MAYA_MEMORY_ENABLED", "1")
+    monkeypatch.setenv("MAYA_ALLOWED_HOSTS", "testserver")
+    plant_session()
+    cid = _upload(client).json()["candidate_id"]
+    monkeypatch.setattr(
+        sessions,
+        "resume_run",
+        lambda state, payload, deps=None: {**state, "phase": "done", "pending_interrupt": None},
+    )
+    body = {"selected_candidate_ids": [cid]}
+    assert client.post("/api/conductor/sess1/resume", headers=HEADERS, json=body).status_code == 200
+    _wait_for(lambda: not sessions._ACTIVE_JOBS)
+    return cid
+
+
+def test_local_uploads_stay_downloadable_until_the_results_expire(client, monkeypatch) -> None:
+    cid = _finish_local_run(client, monkeypatch)
+    status = client.get("/api/conductor/sess1/status", headers=HEADERS)
+    assert status.json()["uploads_available"] is True
+    assert "_uploads" not in status.text and "user_uploads" not in status.text
+    path = f"/api/conductor/sess1/papers/{cid}/pdf"
+    assert client.get(path).status_code == 403
+    response = client.get(path, headers=HEADERS)
+    assert response.status_code == 200 and response.content.startswith(b"%PDF")
+
+    sessions.sweep_sessions(time.monotonic() + sessions.session_ttl_sec() + 1)
+    assert _files() == [] and not sessions._COMPLETED
+
+
+def test_local_uploads_go_when_the_result_is_removed_or_its_id_reused(
+    client, held_runs, monkeypatch
+) -> None:
+    _finish_local_run(client, monkeypatch)
+    assert client.post("/api/conductor/sess1/cancel", headers=HEADERS).status_code == 200
+    assert _files() == []
+
+    _finish_local_run(client, monkeypatch)
+    assert _files()
+    assert _start(client, thread_id="sess1").status_code == 200
+    assert _files() == []
+
+
 def test_sweep_expires_sessions_results_and_uploads(client) -> None:
     session = plant_session()
     _upload(client)

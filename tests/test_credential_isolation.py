@@ -97,6 +97,7 @@ def test_concurrent_runs_see_only_their_own_keys(monkeypatch) -> None:
 
     monkeypatch.setenv("SEMANTIC_SCHOLAR_API_KEY", FAKE_SERVER_KEY)
     monkeypatch.setenv("SOME_FUTURE_SECRET", FAKE_SERVER_KEY)
+    monkeypatch.setenv("MAYA_PAPERS_USE_PROXY", FAKE_SERVER_KEY)
     monkeypatch.setenv("MAYA_SITE_ACCESS_CODE", FAKE_SERVER_KEY)
     barrier = threading.Barrier(2)
     seen: dict[str, tuple[dict, dict]] = {}
