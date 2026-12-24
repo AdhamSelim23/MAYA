@@ -7,6 +7,7 @@ All notable changes to this MAYA publish bundle are documented here.
 ### Fixed
 
 - Papers for which only an abstract could be found were shown as if the full text had been read. They are now labelled "Abstract only", and the summary writer is told as well.
+- The "Abstract only" label no longer wraps onto two lines next to a long title.
 
 ### Removed
 
