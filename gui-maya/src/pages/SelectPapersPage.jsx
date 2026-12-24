@@ -23,6 +23,7 @@ function GradingStat({ label, value }) {
 
 export default function SelectPapersPage({
   papersOffered,
+  offeredCount = 0,
   acceptedCount,
   rejectedCount,
   rejectedPapers = [],
@@ -57,6 +58,11 @@ export default function SelectPapersPage({
           <p className="maya-hint">
             Choose papers for full-text analysis. You can also upload your own PDFs.
           </p>
+          {offeredCount > 0 && offeredCount < acceptedCount ? (
+            <p className="maya-hint">
+              Showing the {offeredCount} highest-scoring of {acceptedCount} accepted papers.
+            </p>
+          ) : null}
           <div className="maya-inline-actions">
             <button type="button" className="maya-btn-secondary" onClick={onSelectAll}>
               Select all

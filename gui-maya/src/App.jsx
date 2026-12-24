@@ -1048,6 +1048,7 @@ export default function App() {
         <>
           <SelectPapersPage
             papersOffered={papersOfferedForG3}
+            offeredCount={papersOffered.length}
             acceptedCount={gradingCountsForG3.accepted}
             rejectedCount={gradingCountsForG3.rejected}
             rejectedPapers={rejectedForG3}

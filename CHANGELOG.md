@@ -2,6 +2,12 @@
 
 All notable changes to this MAYA publish bundle are documented here.
 
+## [Unreleased]
+
+### Changed
+
+- The paper selection page says when it shows only the highest-scoring of the accepted papers.
+
 ## [0.3.1-alpha] — 2026-12-24
 
 Pre-release. Fixes how papers read from their abstract only are shown, and removes unused code.
