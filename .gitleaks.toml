@@ -1,0 +1,12 @@
+title = "MAYA"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Obviously fake credentials used by tests, CI and the dry-run scripts"
+regexes = [
+  '''fake-[A-Za-z0-9-]+''',
+  '''fakekey123''',
+  '''(ci|dry-run)-auth-secret-not-for-production-use''',
+]

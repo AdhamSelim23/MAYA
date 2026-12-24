@@ -8,7 +8,7 @@ Set-Location $Root
 $Port = if ($env:PORT) { $env:PORT } else { "18002" }
 $Base = "http://127.0.0.1:$Port"
 $Code = "dry-run-access-code"
-$Secret = "dry-run-auth-secret"
+$Secret = "dry-run-auth-secret-not-for-production-use"
 
 $Python = Join-Path $Root ".venv\Scripts\python.exe"
 if (-not (Test-Path $Python)) {

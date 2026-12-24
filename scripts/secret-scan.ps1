@@ -17,6 +17,11 @@ $paths = @(
   "LICENSE", "render.yaml", "Dockerfile", "requirements.txt", "pyproject.toml"
 )
 
+if (-not (Get-Command rg -ErrorAction SilentlyContinue)) {
+  Write-Host "FAIL: ripgrep (rg) is required for this scan and was not found"
+  exit 1
+}
+
 Write-Host "==> Scanning for committed secrets"
 foreach ($p in $patterns) {
   $args = @(

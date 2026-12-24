@@ -8,10 +8,10 @@ if (-not (Test-Path $envFile)) {
     $example = Join-Path $PSScriptRoot ".env.example"
     if (Test-Path $example) {
         Copy-Item $example $envFile
-        Write-Host "Created .env from .env.example — add your LLM and Unpaywall email, then run start.ps1 again."
+        Write-Host "Created .env from .env.example - run start.ps1 again, then add your keys in the app."
         exit 1
     }
-    Write-Host "Missing .env — copy .env.example to .env and configure it first."
+    Write-Host "Missing .env - copy .env.example to .env and configure it first."
     exit 1
 }
 
@@ -28,5 +28,8 @@ if (-not (Test-Path $py)) {
 }
 
 $port = if ($env:PORT) { $env:PORT } else { "8002" }
-Write-Host "Starting MAYA on http://0.0.0.0:$port ..."
-& $py -m uvicorn maya.conductor.api.server:app --host 0.0.0.0 --port $port
+# This computer only. To share on your network, set HOST=0.0.0.0 and an access code
+# (MAYA_SITE_ACCESS_CODE in .env); MAYA refuses to start without one.
+$bindHost = if ($env:HOST) { $env:HOST } else { "127.0.0.1" }
+Write-Host "Starting MAYA on http://${bindHost}:$port ..."
+& $py -m uvicorn maya.conductor.api.server:app --host $bindHost --port $port

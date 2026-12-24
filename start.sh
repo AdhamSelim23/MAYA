@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 if [ ! -f .env ]; then
   if [ -f .env.example ]; then
     cp .env.example .env
-    echo "Created .env from .env.example — add your LLM and Unpaywall email, then run ./start.sh again."
+    echo "Created .env from .env.example — run ./start.sh again, then add your keys in the app."
     exit 1
   fi
   echo "Missing .env — copy .env.example to .env and configure it first."
@@ -26,6 +26,9 @@ if [ ! -x "$PY" ]; then
   "$PY" -m pip install -e ./mcp-servers/maya-papers --no-deps
 fi
 
+# This computer only. To share on your network, set HOST=0.0.0.0 and an access code
+# (MAYA_SITE_ACCESS_CODE in .env); MAYA refuses to start without one.
+HOST="${HOST:-127.0.0.1}"
 PORT="${PORT:-8002}"
-echo "Starting MAYA on http://0.0.0.0:${PORT} ..."
-exec "$PY" -m uvicorn maya.conductor.api.server:app --host 0.0.0.0 --port "$PORT"
+echo "Starting MAYA on http://${HOST}:${PORT} ..."
+exec "$PY" -m uvicorn maya.conductor.api.server:app --host "$HOST" --port "$PORT"

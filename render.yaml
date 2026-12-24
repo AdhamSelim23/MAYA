@@ -15,20 +15,28 @@ services:
       - key: MAYA_TEAM2_ENABLED
         value: "1"
       # Set a strong shared access code in the Render dashboard (do not commit secrets).
-      # Leave unset only for private/local testing — public URLs should set this.
+      # The service refuses to start without it.
       - key: MAYA_SITE_ACCESS_CODE
         sync: false
+      # Signs login cookies. Render generates a random value; if you set your own, use
+      # at least 32 random characters. The service refuses to start without it.
       - key: MAYA_SITE_AUTH_SECRET
-        sync: false
+        generateValue: true
       # In-app per-IP rate limits (also default on when memory is off).
       - key: MAYA_RATE_LIMIT_ENABLED
         value: "1"
+      # Render appends three addresses to X-Forwarded-For (visitor, Cloudflare, Render).
+      # Add one if you put your own proxy in front; wrong values make visitors share a limit.
+      - key: MAYA_TRUSTED_PROXY_HOPS
+        value: "3"
       # Bundled literature-search MCP server (also set in the Dockerfile).
       - key: MAYA_MCP_COMMAND
         value: "python -m maya_papers_mcp"
       # --- Low-memory defaults so Team 2 PDF analysis survives the 512 MB free tier ---
       - key: WEB_CONCURRENCY
         value: "1"
+      - key: MAYA_MAX_CONCURRENT_RUNS
+        value: "2"
       - key: MAYA_RESEARCHER_FULLTEXT_UNLIMITED
         value: "0"
       - key: MAYA_FULLTEXT_BODY_MAX_CHARS

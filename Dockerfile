@@ -16,9 +16,14 @@ RUN pip install --no-cache-dir -r requirements.txt \
     && pip install --no-cache-dir -e . --no-deps \
     && pip install --no-cache-dir -e ./mcp-servers/maya-papers --no-deps
 
-RUN mkdir -p data
+# Run without root. Only data/ is writable: uploads are kept there during a run.
+RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin maya \
+    && mkdir -p data \
+    && chown maya:maya data
+USER maya
 
 ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
 ENV MAYA_MEMORY_ENABLED=0
 # Bundled literature-search MCP server (installed above). Needed for readiness.
 ENV MAYA_MCP_COMMAND="python -m maya_papers_mcp"

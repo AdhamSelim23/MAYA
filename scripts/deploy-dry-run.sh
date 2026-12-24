@@ -9,7 +9,7 @@ cd "$ROOT"
 PORT="${PORT:-18002}"
 BASE="http://127.0.0.1:${PORT}"
 CODE="dry-run-access-code"
-SECRET="dry-run-auth-secret"
+SECRET="dry-run-auth-secret-not-for-production-use"
 
 PYTHON="${PYTHON:-python3}"
 if [[ -x "$ROOT/.venv/bin/python" ]]; then
