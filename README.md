@@ -4,13 +4,16 @@
 
 # MAYA — Literature Research Assistant (Alpha)
 
-**Version:** 0.2.0 — see [CHANGELOG.md](CHANGELOG.md).
+**Version:** 0.3.0-alpha — see [CHANGELOG.md](CHANGELOG.md).
+
+> [!WARNING]
+> **This is a pre-release. Bugs can occur**, and features may change between versions. Check important results against the original papers. If something breaks, please [open an issue](../../issues) and leave out any API keys. For security problems, see [SECURITY.md](SECURITY.md).
 
 MAYA is a multi-agent literature research system. **Team 1** searches academic sources and ranks papers. **Team 2** reads full text and drafts structured answers. A web UI guides you through human review gates (G1–G3).
 
 **This repository is for running MAYA yourself.** Download it, start it on your own computer, and use your own API keys. No keys are included. You can also [host it for others](#hosting-maya-for-others), but that is optional and needs extra setup.
 
-> **Alpha 0.2.0** — expect rough edges.
+> **Good to know**
 >
 > - **What works:** the full workflow (Team 1 + Team 2, G1–G3), uploading your own PDFs, saving runs to local memory, PDF reports.
 > - **Costs:** you pay your model provider for the tokens you use. Set a spending limit on your account.

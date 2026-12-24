@@ -2,9 +2,9 @@
 
 All notable changes to this MAYA publish bundle are documented here.
 
-## [Unreleased]
+## [0.3.0-alpha] — 2026-12-24
 
-Security hardening, and easier use on your own computer.
+Pre-release. Security hardening, and easier use on your own computer.
 
 ### Action needed when upgrading
 

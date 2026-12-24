@@ -11,7 +11,7 @@ def test_health_ok(client: TestClient) -> None:
     body = response.json()
     assert body["status"] == "ok"
     assert body["service"] == "conductor"
-    assert body["version"] == "0.2.0"
+    assert body["version"] == "0.3.0"
 
 
 def test_auth_status_when_disabled(client: TestClient) -> None:
