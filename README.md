@@ -32,11 +32,13 @@ Or just **Docker**: see [Run it with Docker](#run-it-with-docker).
 
 ### 1. Install and run
 
-**Windows**
+**Windows** (in PowerShell, from the MAYA folder)
 
 ```powershell
-.\start.ps1
+powershell -ExecutionPolicy Bypass -File .\start.ps1
 ```
+
+Windows blocks downloaded scripts by default ("cannot be loaded"). This command allows the start script for this run only and does not change your Windows settings.
 
 **macOS / Linux**
 
