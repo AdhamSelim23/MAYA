@@ -2,6 +2,19 @@
 
 All notable changes to this MAYA publish bundle are documented here.
 
+## [Unreleased]
+
+### Fixed
+
+- Papers for which only an abstract could be found were shown as if the full text had been read. They are now labelled "Abstract only", and the summary writer is told as well.
+- The "Abstract only" label no longer wraps onto two lines next to a long title.
+
+### Removed
+
+- The development servers that ran a single team (`maya.teams.research.api` and `maya.teams.results.api`). Use `maya.conductor.api.server`.
+- `scripts/secret-scan.ps1`; CI scans the full history with gitleaks.
+- Unused code, and the design mockups in `imgs/Frontend design/`.
+
 ## [0.3.0-alpha] — 2026-12-24
 
 Pre-release. Security hardening, and easier use on your own computer.

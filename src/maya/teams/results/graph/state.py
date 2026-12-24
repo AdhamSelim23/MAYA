@@ -5,7 +5,7 @@ LangGraph state for Team 2 with reducers for parallel Researcher fan-in.
 from __future__ import annotations
 
 import operator
-from typing import Annotated, Any
+from typing import Annotated
 
 from typing_extensions import TypedDict
 
@@ -65,7 +65,6 @@ class Team2GraphState(TypedDict, total=False):
 
     phase: Team2Phase
     research_report: ResearchReport
-    messages: list[Any]
 
     papers_offered: list[ScoredPaper]
     selected_candidate_ids: list[str]
@@ -84,6 +83,5 @@ class Team2GraphState(TypedDict, total=False):
     failed_tasks: Annotated[list[FailedAnalysisTask], operator.add]
 
     team_report: ResultsReport
-    debug_include_fulltext: bool
 
     token_usage_events: Annotated[list[TokenUsageEvent], operator.add]

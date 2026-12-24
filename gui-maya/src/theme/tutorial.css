@@ -27,13 +27,6 @@ html.maya-tutorial-scroll-lock .maya-draft-preview {
   color: var(--maya-text-muted);
 }
 
-.maya-tutorial-offer-list {
-  margin: 0 0 20px;
-  padding-left: 1.2rem;
-  color: var(--maya-text-muted);
-  line-height: 1.55;
-}
-
 .maya-tutorial-coach {
   position: fixed;
   inset: 0;

@@ -123,13 +123,3 @@ def scrub_server_secrets() -> None:
     for name in _SERVER_SECRET_ENV:
         os.environ.pop(name, None)
     os.environ["MAYA_PAPERS_NO_DOTENV"] = "1"
-
-
-def require_private_dev_server() -> None:
-    """Guard for the single-team servers, which have no login or session ownership."""
-
-    if config.client_credentials_only() or not is_loopback_host(detect_bind_host()):
-        raise UnsafeStartupError(
-            "This single-team server is for local development only: bind it to 127.0.0.1 in "
-            "local mode, or run maya.conductor.api.server instead."
-        )

@@ -252,15 +252,6 @@ def test_debug_endpoints_stay_available_locally(client, monkeypatch) -> None:
     assert client.get("/openapi.json").status_code == 200
 
 
-def test_single_team_servers_refuse_public_mode() -> None:
-    from maya.teams.research.api.server import app as research_app
-    from maya.teams.results.api.server import app as results_app
-
-    for app in (research_app, results_app):
-        with pytest.raises(UnsafeStartupError), TestClient(app):
-            pass
-
-
 def test_settings_save_error_has_no_key(client, monkeypatch) -> None:
     def boom(**_kwargs):
         raise RuntimeError(f"bad key {FAKE_KEY_A}")

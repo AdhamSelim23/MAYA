@@ -18,10 +18,7 @@ from maya.teams.results.schemas.types import (
     FailedAnalysisTask,
     G3ResumePayload,
     PaperAnalysis,
-    PaperAnalysisStatus,
-    ResultsReport,
     ResultsReportStatus,
-    Team2Phase,
     derive_selected_papers,
     sort_papers_by_relevance,
 )
@@ -29,10 +26,6 @@ from maya.teams.results.schemas.types import (
 _VALID_RESEARCH_STATUSES: frozenset[ResearchReportStatus] = frozenset(
     {"ok", "partial", "no_results"}
 )
-_VALID_RESULTS_STATUSES: frozenset[ResultsReportStatus] = frozenset(
-    {"ok", "partial", "no_papers", "skipped"}
-)
-_VALID_ANALYSIS_STATUSES: frozenset[PaperAnalysisStatus] = frozenset({"ok", "partial", "failed"})
 
 
 def should_skip_team2_setup(report: ResearchReport) -> bool:
@@ -270,32 +263,12 @@ def apply_prepare_fields(
     }
 
 
-def validate_results_report(report: ResultsReport) -> None:
-    """Basic shape check for a finalized ``ResultsReport``."""
-
-    status = report.get("status")
-    if status not in _VALID_RESULTS_STATUSES:
-        raise PublicError(f"ResultsReport.status must be one of {sorted(_VALID_RESULTS_STATUSES)}")
-
-    if not (report.get("user_prompt") or "").strip():
-        raise PublicError("ResultsReport must include user_prompt")
-
-    ranked = report.get("ranked_papers") or []
-    ranks = [entry.get("rank") for entry in ranked]
-    if ranks and sorted(ranks) != list(range(1, len(ranks) + 1)):
-        raise PublicError("ranked_papers ranks must be 1..N without gaps")
-
-    stats = report.get("stats")
-    if stats is None:
-        raise PublicError("ResultsReport must include stats")
-
-
 def compute_results_report_status(
     paper_analyses: list[PaperAnalysis],
     failed_tasks: list[FailedAnalysisTask],
 ) -> ResultsReportStatus:
     """
-    Determine ``ResultsReport.status`` from analysis outcomes (§E.4).
+    Determine ``ResultsReport.status`` from analysis outcomes.
 
     Used by the Draft generator in Phase 4; provided here for tests and consistency.
     """
@@ -309,16 +282,3 @@ def compute_results_report_status(
     if failed_tasks or partial_count > 0:
         return "partial"
     return "ok"
-
-
-def validate_phase_transition(current: Team2Phase, new: Team2Phase) -> None:
-    """Optional guard for allowed phase changes."""
-
-    allowed: dict[Team2Phase, list[Team2Phase]] = {
-        "prepare": ["await_g3", "done"],
-        "await_g3": ["execute"],
-        "execute": ["done"],
-        "done": [],
-    }
-    if new not in allowed.get(current, []):
-        raise PublicError(f"invalid phase transition: {current} -> {new}")

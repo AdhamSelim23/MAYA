@@ -20,7 +20,6 @@ class HighlightToolResult(TypedDict):
     """Outcome of ``highlight_sections``."""
 
     highlights: list[HighlightSpan]
-    rejected_count: int
     error_message: str | None
 
 
@@ -53,7 +52,6 @@ def highlight_sections(
     if record.get("candidate_id") != document.get("candidate_id"):
         return {
             "highlights": [],
-            "rejected_count": len(record.get("highlights") or []),
             "error_message": (
                 f"candidate_id mismatch: record={record.get('candidate_id')} "
                 f"document={document.get('candidate_id')}"
@@ -112,6 +110,5 @@ def highlight_sections(
 
     return {
         "highlights": accepted,
-        "rejected_count": rejected,
         "error_message": error_message,
     }

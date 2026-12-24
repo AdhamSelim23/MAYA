@@ -17,4 +17,3 @@ python-multipart>=0.0.18
 pymupdf>=1.24.0,<3
 
 httpx>=0.27.0,<1
-feedparser>=6.0.0,<7

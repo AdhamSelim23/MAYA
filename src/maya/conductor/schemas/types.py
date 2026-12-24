@@ -1,7 +1,5 @@
 """
 Typed data contracts for the Conductor.
-
-See ``docs/conductor-memory-phase1-architecture.md`` sections B and C.
 """
 
 from __future__ import annotations

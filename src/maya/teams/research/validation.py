@@ -13,7 +13,6 @@ from maya.teams.research.schemas.types import (
     G1ResumePayload,
     G2ResumePayload,
     PromptVariant,
-    Team1Phase,
     derive_selected_variants,
 )
 
@@ -204,21 +203,3 @@ def apply_g2_resume_fields(payload: G2ResumePayload) -> dict[str, object]:
         "relevance_form": payload["relevance_form"],
         "phase": "execute",
     }
-
-
-def validate_phase_transition(current: Team1Phase, new: Team1Phase) -> None:
-    """
-    Optional guard for allowed phase changes (simple linear flow).
-
-    ASSUMPTION: strict setup order; execute and done are not validated here yet.
-    """
-
-    allowed: dict[Team1Phase, list[Team1Phase]] = {
-        "setup": ["await_g1"],
-        "await_g1": ["await_g2"],
-        "await_g2": ["execute"],
-        "execute": ["done"],
-        "done": [],
-    }
-    if new not in allowed.get(current, []):
-        raise PublicError(f"invalid phase transition: {current} -> {new}")

@@ -82,23 +82,6 @@ def get_llm_enforce_max_chars() -> int:
     return int(effective_tokens * get_chars_per_token_estimate() * 0.95)
 
 
-def get_llm_max_input_chars() -> int:
-    """Rough character budget for prompt sizing."""
-
-    return get_llm_enforce_max_chars()
-
-
-def get_researcher_fulltext_char_budget() -> int:
-    """
-    Max characters for ``full_text`` in one Researcher user message.
-
-    Always bounded so gateway hard limits (e.g. 64k tokens) are not exceeded,
-    even when ``MAYA_RESEARCHER_FULLTEXT_UNLIMITED`` skips MCP fetch caps.
-    """
-
-    return get_researcher_chunk_section_budget()
-
-
 RESEARCHER_MESSAGE_OVERHEAD_CHARS = 32000
 
 
@@ -110,25 +93,6 @@ def get_researcher_chunk_section_budget() -> int:
     """
 
     return max(6000, get_llm_enforce_max_chars() - RESEARCHER_MESSAGE_OVERHEAD_CHARS)
-
-
-def get_max_fulltext_llm_chars() -> int | None:
-    """
-    Total ``full_text`` budget for one Researcher user message.
-
-    Returns ``None`` when ``MAYA_RESEARCHER_FULLTEXT_UNLIMITED`` is enabled (default).
-    """
-
-    from maya.config import researcher_fulltext_unlimited
-
-    if researcher_fulltext_unlimited():
-        return None
-
-    raw = os.environ.get("MAYA_MAX_FULLTEXT_LLM_CHARS", "48000").strip()
-    try:
-        return max(4000, int(raw))
-    except ValueError:
-        return 48000
 
 
 def estimate_message_chars(messages: list[BaseMessage]) -> int:

@@ -21,7 +21,6 @@
 
   /* Main search box (light mode: white with border) */
   --maya-search-bg: #ffffff;
-  --maya-search-border: #111111;
   --maya-search-text: #111111;
   --maya-search-placeholder: #888888;
   --maya-search-divider: #cccccc;
@@ -67,9 +66,6 @@
   --maya-search-thread-placeholder: #888888;
   --maya-search-submit-bg: #1a1a1a;
 
-  /* Plan columns */
-  --maya-column-divider: #999999;
-
   /* Info / meta box */
   --maya-meta-bg: #d9d9d9;
 
@@ -103,7 +99,6 @@
 
   /* Main search box (white card on dark bg) */
   --maya-search-bg: #ffffff;
-  --maya-search-border: transparent;
   --maya-search-text: #111111;
   --maya-search-placeholder: #a3a3a3;
   --maya-search-divider: #e0e0e0;
@@ -148,9 +143,6 @@
   --maya-search-thread-text: #333333;
   --maya-search-thread-placeholder: #888888;
   --maya-search-submit-bg: #333333;
-
-  /* Plan columns */
-  --maya-column-divider: #4a5568;
 
   /* Info / meta box */
   --maya-meta-bg: #1c2438;

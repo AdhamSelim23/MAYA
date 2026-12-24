@@ -5,7 +5,6 @@
 Tool names must match environment variables:
 
 - `MAYA_MCP_TOOL_SEARCH` (default: `search_papers`)
-- `MAYA_MCP_TOOL_GET_BY_DOI` (default: `get_paper_by_doi`)
 
 Connection:
 

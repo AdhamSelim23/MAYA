@@ -88,12 +88,6 @@ def fulltext_fallback_provider_ids() -> list[str]:
     return out
 
 
-def enabled_source_ids() -> list[str]:
-    """Return the active source as a one-item list (legacy env shape)."""
-
-    return [active_source_id()]
-
-
 def active_source_id() -> str:
     env = (getenv("MAYA_PAPERS_SEARCH_SOURCES") or "").strip()
     if env:

@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import functools
 import ipaddress
-import logging
 import os
 import re
 import socket
@@ -27,8 +26,6 @@ from urllib.parse import urlsplit
 from urllib.request import getproxies, proxy_bypass
 
 import httpx
-
-logger = logging.getLogger("maya_papers_mcp.http")
 
 MAX_REDIRECTS = 5
 DEFAULT_DOWNLOAD_DEADLINE_SEC = 180.0

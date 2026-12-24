@@ -563,12 +563,6 @@ def extract_page_texts_from_pdf(
         doc.close()
 
 
-def extract_text_from_pdf(pdf_bytes: bytes) -> str:
-    """Extract plain text from PDF using PyMuPDF."""
-
-    return "\n\n".join(extract_page_texts_from_pdf(pdf_bytes)).strip()
-
-
 def fetch_fulltext(
     *,
     candidate_id: str,

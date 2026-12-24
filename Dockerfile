@@ -10,7 +10,6 @@ COPY requirements.txt pyproject.toml ./
 COPY src ./src
 COPY mcp-servers ./mcp-servers
 COPY gui-maya/dist ./gui-maya/dist
-COPY imgs ./imgs
 
 RUN pip install --no-cache-dir -r requirements.txt \
     && pip install --no-cache-dir -e . --no-deps \
